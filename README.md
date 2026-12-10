@@ -42,8 +42,8 @@
 | 浏览器 | 商店 | 适用浏览器 |
 | :---: | --- | --- |
 | [<img src="store-assets/store-badges/chrome.svg" alt="Get it on Chrome Web Store" height="55">](https://chromewebstore.google.com/detail/better-github-stars-manag/jbiacpcceoffcnmpepifoegagjopjpfa) | [Chrome Web Store](https://chromewebstore.google.com/detail/better-github-stars-manag/jbiacpcceoffcnmpepifoegagjopjpfa) | Chrome、Edge、Brave、Opera 等 Chromium 内核浏览器 |
-| [Microsoft Edge](https://chromewebstore.google.com/detail/better-github-stars-manag/jbiacpcceoffcnmpepifoegagjopjpfa) | [从 Chrome Web Store 安装](https://chromewebstore.google.com/detail/better-github-stars-manag/jbiacpcceoffcnmpepifoegagjopjpfa) | Microsoft Edge |
-| [<img src="store-assets/store-badges/firefox.svg" alt="Get it on Firefox Add-ons" height="55">](https://addons.mozilla.org/firefox/addon/better-github-stars-manager/) | [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/better-github-stars-manager/) | Firefox |
+| [<img src="store-assets/store-badges/edge.svg" alt="Microsoft Edge" height="55">](https://chromewebstore.google.com/detail/better-github-stars-manag/jbiacpcceoffcnmpepifoegagjopjpfa) | [Chrome Web Store](https://chromewebstore.google.com/detail/better-github-stars-manag/jbiacpcceoffcnmpepifoegagjopjpfa) | Microsoft Edge |
+| [<img src="store-assets/store-badges/firefox.svg" alt="Firefox" height="55">](https://addons.mozilla.org/firefox/addon/better-github-stars-manager/) | [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/better-github-stars-manager/) | Firefox |
 | [<img src="store-assets/store-badges/opera.svg" alt="Get it on Opera Add-ons" height="55">](https://addons.opera.com/extensions/) | [Opera Add-ons](https://addons.opera.com/extensions/) · 即将上架 | Opera |
 
 <!-- TODO: Edge、Opera 独立商店上架后补充扩展页地址 -->

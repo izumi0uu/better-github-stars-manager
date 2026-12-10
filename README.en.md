@@ -43,8 +43,8 @@ Search, filter, tag, and annotate repositories directly on your GitHub Stars pag
 | Browser | Store | Works on |
 | :---: | --- | --- |
 | [<img src="store-assets/store-badges/chrome.svg" alt="Get it on Chrome Web Store" height="55">](https://chromewebstore.google.com/detail/better-github-stars-manag/jbiacpcceoffcnmpepifoegagjopjpfa) | [Chrome Web Store](https://chromewebstore.google.com/detail/better-github-stars-manag/jbiacpcceoffcnmpepifoegagjopjpfa) | Chrome, Edge, Brave, Opera, and other Chromium-based browsers |
-| [Microsoft Edge](https://chromewebstore.google.com/detail/better-github-stars-manag/jbiacpcceoffcnmpepifoegagjopjpfa) | [Install from Chrome Web Store](https://chromewebstore.google.com/detail/better-github-stars-manag/jbiacpcceoffcnmpepifoegagjopjpfa) | Microsoft Edge |
-| [<img src="store-assets/store-badges/firefox.svg" alt="Get it on Firefox Add-ons" height="55">](https://addons.mozilla.org/firefox/addon/better-github-stars-manager/) | [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/better-github-stars-manager/) | Firefox |
+| [<img src="store-assets/store-badges/edge.svg" alt="Microsoft Edge" height="55">](https://chromewebstore.google.com/detail/better-github-stars-manag/jbiacpcceoffcnmpepifoegagjopjpfa) | [Chrome Web Store](https://chromewebstore.google.com/detail/better-github-stars-manag/jbiacpcceoffcnmpepifoegagjopjpfa) | Microsoft Edge |
+| [<img src="store-assets/store-badges/firefox.svg" alt="Firefox" height="55">](https://addons.mozilla.org/firefox/addon/better-github-stars-manager/) | [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/better-github-stars-manager/) | Firefox |
 | [<img src="store-assets/store-badges/opera.svg" alt="Get it on Opera Add-ons" height="55">](https://addons.opera.com/extensions/) | [Opera Add-ons](https://addons.opera.com/extensions/) · Coming soon | Opera |
 
 <!-- TODO: add dedicated Edge and Opera listing URLs once published -->
