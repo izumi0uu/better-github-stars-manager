@@ -12,7 +12,7 @@ Search, filter, tag, and annotate repositories directly on your GitHub Stars pag
 [Website](https://betterstars.app/) · [DEMO](https://better-github-stars-manager.vercel.app/)
 
 [![Chrome Web Store](https://img.shields.io/badge/Chrome%20Web%20Store-Install%20Now-4285F4?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/better-github-stars-manag/jbiacpcceoffcnmpepifoegagjopjpfa)
-[![Firefox Add-ons](https://img.shields.io/badge/Firefox%20Add--ons-Install%20Now-FF7139?logo=firefoxbrowser&logoColor=white)](https://addons.mozilla.org/firefox/addon/better-github-stars-manager/)
+[![Install for Firefox](https://img.shields.io/badge/Firefox-Install%20Now-FF7139?logo=firefoxbrowser&logoColor=white)](https://addons.mozilla.org/firefox/addon/better-github-stars-manager/)
 [![Chrome Web Store users](https://img.shields.io/chrome-web-store/users/jbiacpcceoffcnmpepifoegagjopjpfa?logo=googlechrome&label=Chrome%20Web%20Store%20users)](https://chromewebstore.google.com/detail/better-github-stars-manag/jbiacpcceoffcnmpepifoegagjopjpfa)
 [![Chrome MV3](https://img.shields.io/badge/Chrome-MV3-4285F4?logo=googlechrome&logoColor=white)](https://developer.chrome.com/docs/extensions/mv3/intro/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.6-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
@@ -44,7 +44,7 @@ Search, filter, tag, and annotate repositories directly on your GitHub Stars pag
 | :---: | --- | --- |
 | [<img src="store-assets/store-badges/chrome.svg" alt="Get it on Chrome Web Store" height="55">](https://chromewebstore.google.com/detail/better-github-stars-manag/jbiacpcceoffcnmpepifoegagjopjpfa) | [Chrome Web Store](https://chromewebstore.google.com/detail/better-github-stars-manag/jbiacpcceoffcnmpepifoegagjopjpfa) | Chrome, Edge, Brave, Opera, and other Chromium-based browsers |
 | [<img src="store-assets/store-badges/edge.svg" alt="Microsoft Edge" height="55">](https://chromewebstore.google.com/detail/better-github-stars-manag/jbiacpcceoffcnmpepifoegagjopjpfa) | [Install from Chrome Web Store](https://chromewebstore.google.com/detail/better-github-stars-manag/jbiacpcceoffcnmpepifoegagjopjpfa) | Microsoft Edge |
-| [<img src="store-assets/store-badges/firefox.svg" alt="Get it on Firefox Add-ons" height="55">](https://addons.mozilla.org/firefox/addon/better-github-stars-manager/) | [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/better-github-stars-manager/) | Firefox |
+| [<img src="store-assets/store-badges/firefox.svg" alt="Firefox" height="55">](https://addons.mozilla.org/firefox/addon/better-github-stars-manager/) | [Install for Firefox](https://addons.mozilla.org/firefox/addon/better-github-stars-manager/) | Firefox |
 | [<img src="store-assets/store-badges/opera.svg" alt="Get it on Opera Add-ons" height="55">](https://addons.opera.com/extensions/) | [Opera Add-ons](https://addons.opera.com/extensions/) · Coming soon | Opera |
 
 <!-- TODO: add dedicated Edge and Opera listing URLs once published -->
@@ -281,7 +281,7 @@ Copyright (c) 2026 izumi0uu.
 - [Official website](https://betterstars.app/)
 - [Chrome Web Store](https://chromewebstore.google.com/detail/better-github-stars-manag/jbiacpcceoffcnmpepifoegagjopjpfa)
 - [Microsoft Edge (via Chrome Web Store)](https://chromewebstore.google.com/detail/better-github-stars-manag/jbiacpcceoffcnmpepifoegagjopjpfa)
-- [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/better-github-stars-manager/)
+- [Install for Firefox](https://addons.mozilla.org/firefox/addon/better-github-stars-manager/)
 - [GitHub Issues](https://github.com/izumi0uu/better-github-stars-manager/issues)
 
 ## Friendly links
