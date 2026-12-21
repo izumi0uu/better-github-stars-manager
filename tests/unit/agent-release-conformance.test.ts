@@ -25,6 +25,9 @@ describe('Agent release conformance', () => {
     const manifest = read('manifest.config.ts');
     expect(manifest).toContain("'https://api.openai.com/*'");
     expect(manifest).toContain("'https://api.anthropic.com/*'");
+    expect(manifest).toContain("'https://api.deepseek.com/*'");
+    expect(manifest).toContain("'https://api.minimax.cn/*'");
+    expect(manifest).toContain("'https://api.minimax.io/*'");
     expect(manifest).toContain("'https://openrouter.ai/*'");
     expect(manifest).toContain("optional_host_permissions");
     expect(manifest).toContain("'https://*/*'");

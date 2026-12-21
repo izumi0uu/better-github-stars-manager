@@ -88,7 +88,10 @@ The packaged Edge manifest permits only:
 - `https://api.openai.com/*` when OpenAI is selected
 - `https://openrouter.ai/*` when OpenRouter is selected
 - `https://api.anthropic.com/*` when Anthropic is selected
-- a custom OpenAI-compatible HTTPS origin, or HTTP loopback origin, that you enter and explicitly allow
+- `https://api.deepseek.com/*` when DeepSeek is selected
+- `https://api.minimax.cn/*` when MiniMax (China) is selected
+- `https://api.minimax.io/*` when MiniMax (Global) is selected
+- a custom OpenAI-compatible HTTPS origin, or HTTP loopback origin, that you configure and approve for data sharing
 
 GitHub and Provider requests go directly from Microsoft Edge to those services. They do not pass through a developer proxy. No analytics SDK, advertising network, tracking service, developer proxy, or developer server receives extension data.
 
@@ -105,7 +108,9 @@ Cubby may send these task-data categories to your selected AI service when neede
 - the visible, bounded tag taxonomy
 - protocol observations, including tool definitions, bounded tool results, interaction choices, and app-authored summaries
 
-Cubby does not send credentials, your GitHub token, or unrelated out-of-scope stars as model-visible task data. The selected AI-service key is sent to its bound origin only as an authentication header (OpenAI, OpenRouter, and custom OpenAI-compatible services use `Authorization: Bearer`; Anthropic uses `x-api-key`). The key is not included in prompts, tool payloads, or logs, and the GitHub token is never sent to an AI service.
+When using Chat Completions with DeepSeek or MiniMax, Cubby temporarily holds the model’s reasoning in memory and sends it back to the same service with tool results during the same turn. It does not save this reasoning in conversation history or logs.
+
+Cubby does not send credentials, your GitHub token, or unrelated out-of-scope stars as model-visible task data. The selected AI-service key is sent to its bound origin only as an authentication header. OpenAI, OpenRouter, DeepSeek, MiniMax, and custom OpenAI-compatible services use the `Authorization: Bearer` header. Anthropic uses the `x-api-key` header. The key is not included in prompts, tool payloads, or logs, and the GitHub token is never sent to an AI service.
 
 GitHub receives only data needed for a requested GitHub feature: the GitHub REST API receives account lookup, star retrieval, optional watched-repository membership and Notifications, optional indexed public-code search, and Gist sync requests; the GitHub Gists API receives annotation data only when you use optional **Push** or **Pull** sync. Provider-side retention and deletion follow the account and service terms you selected.
 
@@ -117,10 +122,12 @@ The Edge package uses:
 - `alarms` for recovery scheduling of durable full-library Organize analysis and approved Apply operations across MV3 service-worker suspension
 - `https://github.com/*` to mount product surfaces on GitHub pages
 - `https://api.github.com/*` for authenticated GitHub features
-- `https://api.openai.com/*`, `https://openrouter.ai/*`, and `https://api.anthropic.com/*` for user-configured built-in Providers
-- `https://*/*`, `http://localhost/*`, and `http://127.0.0.1/*` as optional host permissions for a user-configured custom compatible origin; Options requests access only after an explicit **Allow access** action, and credentials and requests remain bound to the exact canonical origin, including its port
+- `https://api.openai.com/*`, `https://openrouter.ai/*`, `https://api.anthropic.com/*`, `https://api.deepseek.com/*`, `https://api.minimax.cn/*`, and `https://api.minimax.io/*` as required hosts for built-in AI services
+- `https://*/*`, `http://localhost/*`, and `http://127.0.0.1/*` as optional host permissions for custom compatible services
 
-Denied optional access makes no Provider request.
+If a custom service uses a host Edge already allows, such as a built-in service’s host, you need no additional host permission. For other hosts, Options requests optional access only when you select **Allow access**. If you decline, Cubby sends no requests to that host.
+
+Cubby binds your API key and data-sharing consent to the selected provider and exact origin (scheme, hostname, and port). Requests go only to that origin.
 
 ## Diagnostics and release evidence
 

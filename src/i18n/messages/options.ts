@@ -27,6 +27,12 @@ export type OptionsMessages = {
   agentContextWindowRange: string;
   agentModelLabel: string;
   agentModelHint: string;
+  agentDeepSeekModelHint: string;
+  agentMiniMaxChina: string;
+  agentMiniMaxGlobal: string;
+  agentMiniMaxModelHint: string;
+  agentGetKeyLink: (provider: string) => string;
+  agentReplaceKeyHint: (provider: string) => string;
   agentApiKeyLabel: string;
   agentApiKeyHint: string;
   agentApiKeyPlaceholder: string;
@@ -133,6 +139,9 @@ export type OptionsMessages = {
   gistBoundPrefix: string;
   gistBoundSuffix: string;
   gistEmpty: string;
+  gistIdLabel: string;
+  gistIdHint: string;
+  gistBind: string;
   gistOpenLink: string;
 };
 
@@ -169,6 +178,12 @@ export const enOptionsMessages: OptionsMessages = {
   agentContextWindowRange: "Enter a whole number from 4,096 to 2,000,000.",
   agentModelLabel: "Model",
   agentModelHint: "Use any model ID supported by this service.",
+  agentDeepSeekModelHint: "Use Pro for complex tasks or Flash for quick lookups. Both support a 1M-token context window and have thinking on by default.",
+  agentMiniMaxChina: "MiniMax (China)",
+  agentMiniMaxGlobal: "MiniMax (Global)",
+  agentMiniMaxModelHint: "All four models support a 1M-token context window and have thinking on by default. M4 Highspeed requires a pay-as-you-go key.",
+  agentGetKeyLink: (provider) => `Get a ${provider} API key`,
+  agentReplaceKeyHint: (provider) => `Saving will replace the key for ${provider} on this device. You can test the connection first.`,
   agentApiKeyLabel: "API key",
   agentApiKeyHint: "Stored encrypted on this device.",
   agentApiKeyPlaceholder: "Paste an API key",
@@ -204,7 +219,7 @@ export const enOptionsMessages: OptionsMessages = {
   agentDisclosureBuiltInAccess:
     "This service is covered by the extension's built-in browser access.",
   agentDisclosureCustomAccess:
-    "Custom services also require separate browser access.",
+    "If the browser already allows access to this host, no additional host permission is needed.",
   agentDisclosureAccept: "Accept data sharing",
   agentDisclosureAccepting: "Requesting permission…",
   agentDisclosureAccepted: "Data sharing accepted",
@@ -299,12 +314,15 @@ export const enOptionsMessages: OptionsMessages = {
   tokenScopesWarning: "GitHub shows the token once. Keep it private.",
   languageLabel: "Language",
   gistHeading: "3. Gist sync",
-  gistBoundPrefix: "Bound to gist",
+  gistBoundPrefix: "Linked Gist",
   gistBoundSuffix:
-    "Tags sync to and from this gist. If the same repo is edited in two places, the newer change wins.",
+    "Choose Gist → Pull on your Stars page before using Push. Pull merges changes and keeps the newer edits.",
   gistEmpty:
-    "No gist yet. One is created automatically on your first tag push.",
-  gistOpenLink: "Open this gist on GitHub Gist",
+    "No Gist is linked on this device. Your first Push will create a new backup.",
+  gistIdLabel: "Existing Gist ID",
+  gistIdHint: "Paste the ID from the end of your secret Gist’s URL. Linking won’t sync any data.",
+  gistBind: "Verify & link",
+  gistOpenLink: "Open Gist on GitHub",
 };
 
 export const zhOptionsMessages: OptionsMessages = {
@@ -344,6 +362,12 @@ export const zhOptionsMessages: OptionsMessages = {
   agentContextWindowRange: "请输入 4,096 到 2,000,000 之间的整数。",
   agentModelLabel: "模型",
   agentModelHint: "填写这个服务支持的 model ID，之后也可以再改。",
+  agentDeepSeekModelHint: "复杂整理建议用 Pro，快速查询可选 Flash。两者均支持 1M 上下文，默认开启思考。",
+  agentMiniMaxChina: "MiniMax（中国站）",
+  agentMiniMaxGlobal: "MiniMax（国际站）",
+  agentMiniMaxModelHint: "四款模型均支持 1M 上下文，默认开启思考。M4 Highspeed 仅支持按量付费密钥。",
+  agentGetKeyLink: (provider) => `获取 ${provider} API 密钥`,
+  agentReplaceKeyHint: (provider) => `保存会替换本机的 ${provider} 密钥。你可以先测试连接。`,
   agentApiKeyLabel: "API 密钥",
   agentApiKeyHint: "只保存在本机，并会加密存储。",
   agentApiKeyPlaceholder: "粘贴 API 密钥",
@@ -379,7 +403,7 @@ export const zhOptionsMessages: OptionsMessages = {
   agentDisclosureBuiltInAccess:
     "此服务已包含在扩展内置的浏览器访问范围中。",
   agentDisclosureCustomAccess:
-    "自定义服务还需要单独允许浏览器访问。",
+    "如果浏览器已允许访问此主机，就无需再次授予主机权限。",
   agentDisclosureAccept: "接受数据共享",
   agentDisclosureAccepting: "正在请求权限…",
   agentDisclosureAccepted: "已接受数据共享",
@@ -469,9 +493,12 @@ export const zhOptionsMessages: OptionsMessages = {
   tokenScopesWarning: "GitHub 只显示一次 Token，请妥善保管。",
   languageLabel: "语言",
   gistHeading: "3. Gist 同步",
-  gistBoundPrefix: "已绑定 gist",
+  gistBoundPrefix: "已绑定 Gist",
   gistBoundSuffix:
-    "标签会与该 gist 双向同步；如果同一仓库在两处被改动，较新的改动会生效。",
-  gistEmpty: "尚未创建 gist。首次推送标签时会自动创建。",
-  gistOpenLink: "在 GitHub 打开这个 gist",
+    "推送前，请先在 Stars 页选择 Gist → Pull 拉取备份。合并时会保留较新的修改。",
+  gistEmpty: "这台设备尚未绑定 Gist。首次 Push 会创建新备份。",
+  gistIdLabel: "已有 Gist ID",
+  gistIdHint: "要恢复备份，请粘贴 Secret Gist 网址末尾的 ID。绑定时只验证备份，不会同步数据。",
+  gistBind: "验证并绑定",
+  gistOpenLink: "在 GitHub 打开该 Gist",
 };

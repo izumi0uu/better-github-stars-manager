@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ExternalLink } from "lucide-react";
 import { authStore } from "@/auth/auth-store";
 import {
   hasAgentPersonalCommunicationsPermission,
@@ -25,6 +26,7 @@ import {
   getProvider as getAgentProvider,
   type AgentProviderEndpoint,
   getProviders as getAgentProviders,
+  isMiniMaxProvider,
   isSavedAgentCredentialEligible,
   resolveAgentModelContextCapability,
   resolveAgentProviderEndpoint,
@@ -103,9 +105,6 @@ export function OptionsAgentSettings({
   const [agentApiKey, setAgentApiKey] = useState("");
   const [savedAgentProviderConfig, setSavedAgentProviderConfig] =
     useState<AgentProviderConfig>(initial);
-  const [hasSavedAgentApiKey, setHasSavedAgentApiKey] = useState(
-    !!(initial.apiKeyEncrypted && initial.apiKeyCryptoMeta),
-  );
   const [agentHostAccessGranted, setAgentHostAccessGranted] = useState(false);
   const [agentHostAccessBusy, setAgentHostAccessBusy] = useState(false);
   const [agentDisclosureAccepted, setAgentDisclosureAccepted] = useState(false);
@@ -139,9 +138,6 @@ export function OptionsAgentSettings({
         : String(providerConfig.workingContextWindow),
     );
     setSavedAgentProviderConfig(providerConfig);
-    setHasSavedAgentApiKey(
-      !!(providerConfig.apiKeyEncrypted && providerConfig.apiKeyCryptoMeta),
-    );
   }, [snapshot]);
 
   const loadAgentStorageUsage = async () => {
@@ -165,6 +161,14 @@ export function OptionsAgentSettings({
   }, []);
 
   const customAgentSelected = agentProvider === "custom-openai-compatible";
+  const selectedService = getAgentProvider(agentProvider);
+  const modelPresetsEnabled = agentProvider === "deepseek" || isMiniMaxProvider(agentProvider);
+  const serviceLabel = (id: AgentProviderId, label?: string) => {
+    if (id === "minimax-cn") return m.options.agentMiniMaxChina;
+    if (id === "minimax") return m.options.agentMiniMaxGlobal;
+    return label ?? getAgentProvider(id).label;
+  };
+  const selectedLabel = serviceLabel(agentProvider, selectedService.label);
   const trustedAgentContextCapability = trustedAgentModelContextCapability(
     agentProvider,
     agentModel,
@@ -173,8 +177,10 @@ export function OptionsAgentSettings({
   const agentDeclaredContextVisible = customAgentSelected || agentDeclaredContextRequired;
   const parsedDeclaredContextWindow = parseAgentContextWindow(agentDeclaredContextWindow);
   const parsedWorkingContextWindow = parseAgentContextWindow(agentWorkingContextWindow);
-  const agentDeclaredContextValid = parsedDeclaredContextWindow !== undefined &&
-    (!agentDeclaredContextRequired || parsedDeclaredContextWindow !== null);
+  const agentDeclaredContextValid = !agentDeclaredContextVisible || (
+    parsedDeclaredContextWindow !== undefined &&
+    (!agentDeclaredContextRequired || parsedDeclaredContextWindow !== null)
+  );
   const resolvedDeclaredContextWindow = customAgentSelected || agentDeclaredContextRequired
     ? parsedDeclaredContextWindow ?? null
     : null;
@@ -190,6 +196,9 @@ export function OptionsAgentSettings({
     !agentWorkingContextExceedsProvider;
   const agentContextSettingsValid = agentDeclaredContextValid && agentWorkingContextValid;
   const agentBaseUrlReady = !customAgentSelected || !!agentBaseUrl.trim();
+  const canRemoveSavedAgentApiKey = !!savedAgentProviderConfig.apiKeyEncrypted &&
+    savedAgentProviderConfig.provider === agentProvider &&
+    (!customAgentSelected || agentBaseUrl === (savedAgentProviderConfig.baseUrl ?? ""));
   const hasEligibleSavedAgentApiKey = isSavedAgentCredentialEligible(
     savedAgentProviderConfig,
     {
@@ -202,6 +211,10 @@ export function OptionsAgentSettings({
     customAgentSelected ? agentBaseUrl : null,
     customAgentSelected ? agentProtocol : null,
   );
+  // Draft credentials must not follow a service change, including changes from another tab.
+  useEffect(() => {
+    setAgentApiKey("");
+  }, [agentProvider]);
   useLayoutEffect(() => {
     agentDisclosureTargetRef.current = agentDisclosureTarget;
   }, [agentDisclosureTarget]);
@@ -313,7 +326,7 @@ export function OptionsAgentSettings({
         setAgentMsg({
           kind: "ok",
           text: m.options.agentSavedAndTested(
-            result.providerLabel,
+            serviceLabel(result.provider, result.providerLabel),
             result.model,
             result.latencyMs,
           ),
@@ -374,7 +387,7 @@ export function OptionsAgentSettings({
       setAgentMsg({
         kind: "ok",
         text: m.options.agentTestOk(
-          result.providerLabel,
+          serviceLabel(result.provider, result.providerLabel),
           result.model,
           result.latencyMs,
         ),
@@ -394,9 +407,13 @@ export function OptionsAgentSettings({
   };
 
   const changeAgentProvider = (next: AgentProviderId) => {
+    const saved = next === savedAgentProviderConfig.provider ? savedAgentProviderConfig : null;
     setAgentMsg(null);
+    setAgentDisclosureAccepted(false);
     setAgentProvider(next);
-    setAgentModel(getAgentProvider(next).defaultModel);
+    setAgentModel(saved?.model ?? getAgentProvider(next).defaultModel);
+    setAgentDeclaredContextWindow(String(saved?.declaredContextWindow ?? ""));
+    setAgentWorkingContextWindow(String(saved?.workingContextWindow ?? ""));
   };
   const acceptAgentDisclosure = async () => {
     if (!agentDisclosureTarget) return;
@@ -478,7 +495,7 @@ export function OptionsAgentSettings({
             <SelectContent>
               {agentProviders.map((provider) => (
                 <SelectItem key={provider.id} value={provider.id}>
-                  {provider.label}
+                  {serviceLabel(provider.id, provider.label)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -643,26 +660,69 @@ export function OptionsAgentSettings({
           >
             {m.options.agentModelLabel}
           </label>
-          <p className="gsm-body-note">{m.options.agentModelHint}</p>
-          <Input
-            id="agent-model"
-            value={agentModel}
-            onChange={(event) => {
-              setAgentMsg(null);
-              setAgentModel(event.currentTarget.value);
-            }}
-            placeholder={getAgentProvider(agentProvider).defaultModel}
-            className="font-mono"
-          />
+          {modelPresetsEnabled ? (
+            <>
+              <Select
+                value={agentModel}
+                onValueChange={(model) => {
+                  setAgentMsg(null);
+                  setAgentModel(model);
+                }}
+              >
+                <SelectTrigger id="agent-model" aria-describedby="agent-model-hint">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {selectedService.models.map((model) => (
+                    <SelectItem key={model.id} value={model.id}>
+                      {model.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="gsm-body-note" id="agent-model-hint">
+                {agentProvider === "deepseek"
+                  ? m.options.agentDeepSeekModelHint
+                  : m.options.agentMiniMaxModelHint}
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="gsm-body-note">{m.options.agentModelHint}</p>
+              <Input
+                id="agent-model"
+                value={agentModel}
+                onChange={(event) => {
+                  setAgentMsg(null);
+                  setAgentModel(event.currentTarget.value);
+                }}
+                placeholder={selectedService.defaultModel}
+                className="font-mono"
+              />
+            </>
+          )}
         </div>
 
         <div className="grid gap-1.5">
-          <label
-            htmlFor="agent-api-key"
-            className="text-sm font-medium text-foreground"
-          >
-            {m.options.agentApiKeyLabel}
-          </label>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label
+              htmlFor="agent-api-key"
+              className="text-sm font-medium text-foreground"
+            >
+              {m.options.agentApiKeyLabel}
+            </label>
+            {selectedService.apiKeyUrl && (
+              <a
+                href={selectedService.apiKeyUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+              >
+                {m.options.agentGetKeyLink(selectedLabel)}
+                <ExternalLink aria-hidden="true" className="size-3.5" />
+              </a>
+            )}
+          </div>
           <p className="gsm-body-note">{m.options.agentApiKeyHint}</p>
           <Input
             id="agent-api-key"
@@ -678,11 +738,16 @@ export function OptionsAgentSettings({
           {hasEligibleSavedAgentApiKey && !agentApiKey.trim() && (
             <p className="gsm-body-note">{m.options.agentSavedKeyHint}</p>
           )}
+          {savedAgentProviderConfig.apiKeyEncrypted && savedAgentProviderConfig.provider !== agentProvider && (
+            <p className="text-xs text-warning">
+              {m.options.agentReplaceKeyHint(serviceLabel(savedAgentProviderConfig.provider))}
+            </p>
+          )}
         </div>
 
         {agentDisclosureTarget && (
           <AgentDataDisclosurePanel
-            providerLabel={getAgentProvider(agentDisclosureTarget.provider).label}
+            providerLabel={selectedLabel}
             canonicalOrigin={agentDisclosureTarget.canonicalOrigin}
             disclosureAccepted={agentDisclosureAccepted}
             disclosureBusy={agentDisclosureBusy}
@@ -704,6 +769,7 @@ export function OptionsAgentSettings({
               agentDisclosureBusy ||
               agentHostAccessBusy ||
               agentTestBusy ||
+              (modelPresetsEnabled && !canTestAgentConnection) ||
               !agentModel.trim() ||
               !agentBaseUrlReady ||
               !agentContextSettingsValid
@@ -739,7 +805,7 @@ export function OptionsAgentSettings({
               m.options.agentTest
             )}
           </Button>
-          {hasSavedAgentApiKey && (
+          {canRemoveSavedAgentApiKey && (
             <Button variant="ghost" onClick={() => void clearAgentApiKey()}>
               {m.options.agentRemoveKey}
             </Button>

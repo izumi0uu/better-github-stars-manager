@@ -185,8 +185,15 @@ describe('Gist operation credential ownership', () => {
     const headers: string[] = [];
     globalThis.fetch = async (_input, init) => {
       headers.push(new Headers(init?.headers).get('Authorization')!);
-      if (init?.method === 'PATCH') await replaceAccount();
-      return page([]);
+      if (init?.method === 'PATCH') {
+        await replaceAccount();
+        return page([]);
+      }
+      const content = JSON.stringify({ v: 2, tags: {}, tagMeta: {}, exportedAt: '2026-09-05T00:00:00Z' });
+      return Response.json({
+        id: 'gist-a', public: false, owner: { login: 'octocat' },
+        files: { 'better-github-stars-manager-tags.json': { content } },
+      });
     };
     await assert.rejects(gistTagStore.push(snapshotDirtyForPush()), { message: GITHUB_CREDENTIAL_CHANGED });
     assert.deepEqual(headers, ['Bearer github_pat_account_a', 'Bearer github_pat_account_a']);

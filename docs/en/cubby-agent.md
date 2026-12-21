@@ -21,6 +21,20 @@ Cubby has two execution paths:
 
 Cubby does not run autonomous background goals, expose filesystem or shell tools, delegate to other agents, or persist hidden reasoning. Provider-managed sessions are not authoritative.
 
+## DeepSeek
+
+The built-in DeepSeek service uses Chat Completions at `https://api.deepseek.com/v1`. You can choose [DeepSeek V4 Pro or V4.1 Flash](https://api-docs.deepseek.com/quick_start/pricing/) in Options. Both have a 1M-token context window. V4 Pro is the default. An existing custom connection stays configured until you change it. Switching to the built-in service requires entering the key and accepting data sharing again, even for the same host.
+
+When connected directly to `https://api.deepseek.com`, Cubby keeps DeepSeek’s [default thinking mode](https://api-docs.deepseek.com/guides/thinking_mode/) and lets the model choose tools automatically. The connection test and Organize still validate the returned tool and arguments. For Chat Completions, Cubby holds reasoning in memory only while continuing a live tool call. Restored exchanges are sent as untrusted history. For a custom Responses API connection, Cubby returns the [original call ID](https://api-docs.deepseek.com/guides/tool_calls/) with each result.
+
+The picker uses built-in presets. Requests use the IDs from DeepSeek’s [model list](https://api-docs.deepseek.com/api/list-models/), `deepseek-v4-pro` and `deepseek-flash`. Date suffixes identify the current releases and are omitted from the request.
+
+## MiniMax
+
+Select the site that issued the key. **MiniMax (China)** connects to [the China API](https://platform.minimax.cn/docs/api-reference/text-openai-api) at `https://api.minimax.cn/v1`. **MiniMax (Global)** connects to [the global API](https://platform.minimax.io/docs/api-reference/text-openai-api) at `https://api.minimax.io/v1`. Both use Chat Completions. Switching sites requires a new key and separate consent to share data. Saving replaces the previous key.
+
+The presets are M4 (default), M4 Highspeed (pay-as-you-go only), M3.1 Flash, and M3. All have a 1M-token context window. Cubby keeps thinking on by default, lets the model select tools automatically, and holds reasoning in memory only for follow-up calls during the same turn. The connection test verifies the tool, arguments, and acknowledgement of the result.
+
 ## Ownership model
 
 Each layer owns one part of the system:

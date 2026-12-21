@@ -6,6 +6,7 @@ import {
 } from '@/api/errors';
 import assert from 'node:assert';
 import { describe, it } from 'vitest';
+import { createOpenAICompatibleProvider } from '@/agent-harness/providers/openai-compatible';
 import {
   MAX_TOOL_RESULT_BYTES,
   MAX_TURN_TOOL_RESULT_BYTES,
@@ -135,6 +136,59 @@ describe('agent harness agent loop', () => {
     assert.equal(JSON.stringify(events).includes('hidden refusal'), false);
     assert.equal(JSON.stringify(events).includes('secret'), false);
     assert.equal(JSON.stringify(events).includes('hidden_tool'), false);
+  });
+
+  it('replays each DeepSeek reasoning stream only with its own assistant tool call', async () => {
+    const histories: unknown[] = [];
+    const observations: unknown[] = [];
+    const record = (...values: unknown[]) => observations.push(...values);
+    const provider = createOpenAICompatibleProvider({
+      provider: 'custom-openai-compatible',
+      baseUrl: 'https://api.deepseek.com',
+      model: 'test-model',
+      apiKey: 'test-key',
+      hostPermissionCheck: async () => true,
+      fetchImpl: async (_url, init) => {
+        const { messages } = JSON.parse(String(init?.body)) as {
+          messages: Array<{ role: string; reasoning_content?: string; tool_calls?: { id: string }[] }>;
+        };
+        const step = histories.push(messages.filter((m) => m.role === 'assistant')
+          .map((m) => [m.tool_calls?.[0]?.id, m.reasoning_content]));
+        const frame = (delta: unknown, finish_reason: string | null = null) =>
+          `data: ${JSON.stringify({ choices: [{ index: 0, delta, finish_reason }] })}\n\n`;
+        return new Response([
+          frame({ reasoning_content: `hidden-${step}` }),
+          frame({ reasoning_content: '-suffix' }),
+          step < 3 ? frame({ tool_calls: [{
+            index: 0, id: `read-${step}`, type: 'function',
+            function: { name: 'search_stars', arguments: JSON.stringify({ query: String(step) }) },
+          }] }) : frame({ content: 'Done.' }),
+          frame({}, step < 3 ? 'tool_calls' : 'stop'),
+          'data: [DONE]\n\n',
+        ].join(''), { headers: { 'Content-Type': 'text/event-stream' } });
+      },
+    });
+    const result = await runAgentLoop({
+      sessionId: 's-reasoning',
+      messages: [baseMessage],
+      rawMessages: [baseMessage],
+      provider,
+      tools: [makeReadTool()],
+      emit: record,
+      trace: { emit: record },
+      contentCapture: {
+        providerPrompt: record, providerResponse: record,
+        toolArguments: record, toolResult: record, finish: record,
+      },
+    });
+    assert.equal(result.reason, 'final_answer');
+    assert.equal(result.messages.at(-1)?.content, 'Done.');
+    assert.deepStrictEqual(histories, [
+      [],
+      [['read-1', 'hidden-1-suffix']],
+      [['read-1', 'hidden-1-suffix'], ['read-2', 'hidden-2-suffix']],
+    ]);
+    assert.doesNotMatch(JSON.stringify({ result, observations }), /hidden-|-suffix/);
   });
 
   it('accepts context input exactly at the hard limit', async () => {

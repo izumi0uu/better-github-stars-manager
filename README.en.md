@@ -182,6 +182,13 @@ Cubby is your assistant:
 
 Tag writes in regular conversations remain bounded by repository scope, same-turn evidence, and write limits. Organize writes only after you select suggestions and click **Apply**. Conversations, progress, and results persist in IndexedDB so work can recover after the page closes or the Manifest V3 service worker restarts.
 
+Choose a service and model under **Options → Cubby → AI service**. Cubby sets the endpoint and context window for the following services and keeps thinking on by default.
+
+- **DeepSeek** defaults to V4 Pro and also offers V4.1 Flash. [Get a DeepSeek API key](https://platform.deepseek.com/api_keys)
+- **MiniMax** offers M4 (default), M4 Highspeed, M3.1 Flash, and M3. Highspeed requires a pay-as-you-go key. Select the site that issued your key. [China API keys](https://platform.minimax.cn/console/keys) · [Global API keys](https://platform.minimax.io/console/keys)
+
+Paste your key, review the disclosure, select **Accept data sharing**, then **Save & test**. When switching services or sites, you can test the connection before saving. Saving replaces your previous key.
+
 ![Cubby analyzing the library](store-assets/screenshots/readme-cubby-progress.webp)
 
 ![Cubby organization results](store-assets/screenshots/readme-cubby-review.webp)
@@ -195,13 +202,15 @@ The core library stays in the current browser. Only GitHub synchronization, Secr
 | Capability | Storage | Network destination | Optional? |
 |---|---|---|---|
 | Stars, repository metadata, and filter state | IndexedDB and `chrome.storage.local` | GitHub API | Core |
-| Tags, notes, favorites, and tag metadata | IndexedDB | None by default; GitHub Gist during Push or Pull | Gist transport is optional |
+| Tags, notes, favorites, and tag metadata | IndexedDB | GitHub Gist when you link a backup, push, or pull | Gist transport is optional |
 | Watch snapshots and notifications | IndexedDB | GitHub API | Optional `notifications` scope |
 | Following snapshots and For You cache | IndexedDB | GitHub API | Following needs optional `read:user` scope |
 | Cubby conversations, recovery records, and artifacts | IndexedDB | Your configured AI service | Optional |
 | GitHub token and AI API key | Encrypted in `chrome.storage.local` | Sent only to their respective services | Configured per capability |
 
 Secret Gist **Push** and **Pull** sync only the annotation layer. Repository metadata is rebuilt from GitHub. Watch, Following, For You, Cubby conversations, and Organize records never enter the Gist.
+
+**Restore an existing backup** before your first Push on a new device. After verifying the same GitHub account, go to **Options → Gist sync**, paste the ID from the end of your secret Gist’s URL, and choose **Verify & link**. This checks the backup without changing it. Select **Gist → Pull** on your Stars page to merge the backup with your local data. **Push** is blocked until this first pull succeeds. If the backup is incomplete or unreadable, the extension won’t overwrite it. If no Gist is linked, **Push** creates a new one.
 
 The GitHub token is encrypted locally; this protection is not equivalent to an operating-system keychain. Cubby conversations, recovery records, and artifacts remain unencrypted in the extension's IndexedDB. Uninstalling the extension removes Chrome's local extension storage but does not delete the sync Gist from your GitHub account.
 

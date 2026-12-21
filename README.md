@@ -181,6 +181,13 @@ Cubby 是你的助手：
 
 普通对话中的标签写入受仓库范围、本轮证据和数量限制。Organize 只有在你选择建议并点击 **Apply** 后才会写入标签。会话、进度和结果保存在 IndexedDB 中，页面关闭或 Manifest V3 service worker 重启后仍可恢复。
 
+在 **选项 → Cubby → AI 服务** 中选择服务和模型。以下内置服务会自动配置地址和上下文窗口，默认开启思考。
+
+- **DeepSeek** 默认使用 V4 Pro，也可选择 V4.1 Flash。[获取 DeepSeek 密钥](https://platform.deepseek.com/api_keys)
+- **MiniMax** 请选择签发密钥的站点。可用模型有 M4（默认）、M4 Highspeed、M3.1 Flash 和 M3。Highspeed 仅支持按量付费。[中国站密钥](https://platform.minimax.cn/console/keys) · [国际站密钥](https://platform.minimax.io/console/keys)
+
+粘贴密钥，阅读说明并点击 **接受数据共享**，再点 **保存并测试**。切换服务或站点时，可以先测试连接，保存后会替换原密钥。
+
 ![Cubby 分析资料库](store-assets/screenshots/readme-cubby-progress.webp)
 
 ![Cubby 整理结果](store-assets/screenshots/readme-cubby-review.webp)
@@ -194,14 +201,15 @@ Cubby 是你的助手：
 | 功能 | 数据存哪 | 网络 | 是否必须 |
 |---|---|---|---|
 | Stars、仓库元数据和筛选状态 | IndexedDB 与 `chrome.storage.local` | GitHub API | 核心能力 |
-| 标签、笔记、收藏和标签元数据 | IndexedDB | 默认无；Push 或 Pull 时连接 GitHub Gist | Gist 传输可选 |
+| 标签、笔记、收藏和标签元数据 | IndexedDB | 绑定备份、Push 或 Pull 时连接 GitHub Gist | Gist 传输可选 |
 | Watch 快照与通知 | IndexedDB | GitHub API | 可选 `notifications` scope |
 | Following 快照与 For You 缓存 | IndexedDB | GitHub API | Following 需要可选 `read:user` scope |
 | Cubby 对话、恢复记录和产物 | IndexedDB | 你配置的 AI 服务 | 可选 |
 | GitHub Token 和 AI API Key | 加密后存入 `chrome.storage.local` | 仅发送给各自目标服务 | 按能力配置 |
 
-Secret Gist 的 **Push** 与 **Pull** 只同步笔记内容。仓库元数据始终从 GitHub 重建；
-Watch、Following、For You、Cubby 对话和 Organize 记录不会写入 Gist。
+Secret Gist 的 **Push** 与 **Pull** 只同步标签、笔记、收藏和标签元数据。仓库元数据始终从 GitHub 重建。Watch、Following、For You、Cubby 对话和 Organize 记录不会写入 Gist。
+
+**恢复已有备份**时，请在新设备首次推送前验证同一 GitHub 账号，进入**选项 → Gist 同步**，粘贴 Secret Gist 网址末尾的 ID，点击**验证并绑定**。这一步只检查备份，不会修改它。回到 Stars 页选择 **Gist → Pull**，将备份与本地数据合并。首次拉取成功后才能 **Push**。如果备份不完整或无法读取，扩展会阻止覆盖。未绑定时，**Push** 会创建新的 Gist。
 
 Github token 会进行本地加密。Cubby 对话、恢复记录和产物以未加密形式保存在扩展的 IndexedDB 中。卸载扩展会删除 Chrome 的本地扩展存储，但不会删除 GitHub 账号中的同步 Gist。
 

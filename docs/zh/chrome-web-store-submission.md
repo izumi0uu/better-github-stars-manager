@@ -11,7 +11,7 @@ Stars 支持批量选择并取消最多 100 个 Star，确认前会列出具体�
 以下证据状态必须分开看：
 
 1. **受控源码**：源码审查和受控 Provider fixture 可以证明本地契约；
-2. **严格适配器**：聚焦测试可以证明 OpenAI Responses、OpenAI 兼容服务、OpenRouter streaming、Anthropic Messages、registry 和错误契约；
+2. **适配器测试**覆盖 OpenAI Responses、Anthropic Messages、OpenRouter、DeepSeek、MiniMax 和兼容服务的流式响应，以及服务注册和错误处理。
 3. **真实凭据**：专用 GitHub 和 AI 服务凭据需要单独手动检查；
 4. **干净本地安装包**：干净 ZIP 和发布证据可以证明本地包结构与校验和；
 5. **Dashboard 和发布**：上传、Dashboard 字段、审核、批准、发布以及商店安装行为都需要直接的外部证据。
@@ -52,7 +52,7 @@ Better GitHub Stars Manager 把 GitHub Stars 页面变成本地优先的仓库�
 - 按语言、标签和未打标签状态筛选；
 - 通过自己的 Secret GitHub Gist 只同步批注层；
 - 通过可选的 Watch Inbox 查看当前已 Star 仓库的 GitHub 通知，并单独查看已 Watch 仓库的参考计数；
-- 使用自己的 OpenAI、OpenRouter、Anthropic 或兼容 AI 服务运行 Cubby。
+- 使用自己的 OpenAI、OpenRouter、Anthropic、DeepSeek、MiniMax 或兼容 AI 服务运行 Cubby。
 
 普通 Cubby 提示词可以授权有界的标签修改。每次写入仍受本轮本地证据、操作限制和当前写策略约束。
 
@@ -128,11 +128,21 @@ Dashboard 中的素材是否存在、顺序、locale 分配、审核状态和公
 
 当用户配置 Anthropic 后，用于测试连接，并让 Cubby 直接连接 Anthropic 运行。
 
+### `https://api.deepseek.com/*`
+
+选择 DeepSeek 后，Cubby 使用这项必需的主机权限测试连接，并直接调用 DeepSeek。
+
+### `https://api.minimax.cn/*` 和 `https://api.minimax.io/*`
+
+这两项必需的主机权限分别对应 MiniMax（中国站）和 MiniMax（国际站）。Cubby 仅向用户所选站点发送连接测试请求、任务请求和 API Key。
+
 ### 可选的自定义 AI 服务主机
 
-由于安装时不知道自定义兼容服务的地址，manifest 将 `https://*/*`、`http://localhost/*` 和 `http://127.0.0.1/*` 声明为可选主机权限。其中 `https://*/*` 用于连接用户配置的任意 HTTPS 兼容服务。Options 只有在用户明确点击 **Allow access** 后才会请求访问。
+由于安装时不知道自定义兼容服务的地址，manifest 将 `https://*/*`、`http://localhost/*` 和 `http://127.0.0.1/*` 声明为可选主机权限。其中 `https://*/*` 用于连接用户配置的任意 HTTPS 兼容服务。
 
-Chrome 的权限匹配模式可能覆盖某个协议和主机名下的所有端口。扩展会另外把凭据和请求绑定到精确的规范化地址，包括端口。拒绝可选访问后，扩展不会发起 Provider 请求。
+如果自定义服务使用浏览器已授权的主机，例如内置服务的主机，就无需额外授予主机权限。对于尚未授权的主机，只有在用户点击 **允许访问** 时，Options 才会请求访问。如果用户拒绝，Cubby 不会向该主机发送请求。
+
+Chrome 的权限匹配模式可能覆盖同一协议和主机名下的所有端口。API 密钥和数据共享授权只适用于所选服务及其精确来源（协议、主机名和端口）。Cubby 只向该来源发送请求。
 
 Google 在 [Declare permissions](https://developer.chrome.com/docs/extensions/develop/concepts/declare-permissions) 中解释了必需和可选的主机访问权限。Dashboard 权限说明必须明确解释 `https://*/*` 的用途，最终 ZIP 的 manifest 也必须与这些文档化的模式一致。
 
@@ -159,7 +169,7 @@ Google 在 [Declare permissions](https://developer.chrome.com/docs/extensions/de
 - 删除来源对话会移除 transcript、尝试、恢复和对话产物行，但最近的终态 Organize 结果会一直保留到 Dismiss、替换或卸载；
 - 任务数据可能包含提示词、有范围限制的公开元数据、有界公开代码片段和路径、范围内私有笔记、可见且有界的标签以及协议观察结果；可信指令要求代码和笔记工具只在请求需要相应数据时使用；
 - 运行时会限制范围、工具授权和结果大小，但不会对提示词做语义分类；凭据、GitHub Token 和无关 Star 始终不进入模型可见的任务数据；
-- OpenAI、OpenRouter 和自定义 OpenAI 兼容服务的 Key 使用 `Authorization: Bearer`；Anthropic 使用 `x-api-key`；
+- OpenAI、OpenRouter、DeepSeek、MiniMax 和自定义 OpenAI 兼容服务使用 `Authorization: Bearer` 请求头。Anthropic 使用 `x-api-key` 请求头。
 - Provider Key 只作为认证 Header 发送到精确绑定的地址，不会作为提示词、工具、产物或日志内容发送；
 - 发布诊断不包含已提交历史、尝试、恢复记录、原始 Provider 请求和响应、Key 或认证 Header；
 - 解压开发版本的原始捕获功能会单独发出页面内存警告，并且不包含在发布版本和发布证据中；
@@ -196,8 +206,8 @@ repo,gist,notifications,read:user
 8. 打开 **Following Radar**，确认存在 `read:user` 时可以加载；如需测试缺少该能力的行为，请单独执行负向测试；
 9. 使用 **Push** 和 **Pull** 检查专用 Secret Gist 同步流程；
 10. 在 Options 中选择 AI 服务，确认折叠提示显示选定服务和精确地址；
-11. 输入 Test instructions 中的模型和专用 AI 服务 Key，运行 **Test connection**；
-12. 对自定义兼容地址点击 **Allow access**，并确认拒绝访问后不会发起请求；
+11. 同意向所选服务和来源共享数据，输入 Test instructions 中的模型和专用 AI 服务 Key，运行 **Test connection**。
+12. 为自定义服务填写已授权的内置服务地址，确认浏览器不会再次请求主机权限。再换用尚未授权的主机，点击 **允许访问** 后拒绝授权，确认 Cubby 未向该主机发送请求。
 13. 让 Cubby 执行一次普通且有界的标签修改，确认只应用提示词授权且有本地证据支持的变化；
 14. 在一次 turn 提交后重新加载页面，确认对话仍然可用。只有出现可见的可重试失败后才测试 **Retry**；
 15. 在 Options 中清除可重新获取的工具缓存，确认最终答案和对话历史仍保留；

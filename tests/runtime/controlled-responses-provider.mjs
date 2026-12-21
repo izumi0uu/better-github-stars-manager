@@ -34,6 +34,7 @@ export function createControlledResponsesProvider({
     providerOrigin: normalizeProviderOrigin(providerOrigin),
     requestHandler: handler,
     httpFixtureHandler: typeof httpFixtureHandler === 'function' ? httpFixtureHandler : null,
+    chatProbe: null,
     capture: appendOnlyView(captureRecords),
     httpFixtureCapture: appendOnlyView(httpFixtureRecords),
     interruptions: appendOnlyView(interruptionRecords),
@@ -301,7 +302,15 @@ async function handlePausedRequest(
   record,
 ) {
   if (!isResponsesUrl(control, rawUrl)) {
-    await handleHttpFixtureRequest(control, client, requestId, resourceType, record);
+    let fixture;
+    const probe = control.chatProbe;
+    if (probe && rawUrl === `${probe.origin}/v1/chat/completions`) {
+      record.route = `${probe.id}-chat`;
+      assert.equal(method, 'POST');
+      assert.equal(authorizationPresent, true);
+      fixture = chatProbeFixture(JSON.parse(postData), probe);
+    }
+    await handleHttpFixtureRequest(control, client, requestId, resourceType, record, fixture);
     return;
   }
   if (method !== 'POST') {
@@ -333,13 +342,13 @@ async function handlePausedRequest(
   await fulfill();
 }
 
-async function handleHttpFixtureRequest(control, client, requestId, resourceType, record) {
+async function handleHttpFixtureRequest(control, client, requestId, resourceType, record, fixture) {
   const request = Object.freeze({
     route: record.route,
     method: record.method,
     resourceType,
   });
-  const outcome = control.httpFixtureHandler ? await control.httpFixtureHandler(request) : null;
+  const outcome = fixture ?? await control.httpFixtureHandler?.(request);
   if (!outcome) {
     appendUnexpectedRequest(control, record, 'unexpected-http-request');
     await failClosed(control, client, requestId, record, 'unexpected-http-request');
@@ -764,11 +773,26 @@ export function buildResponsesSse(completion, sequence) {
   if (completion.toolCall) {
     const call = completion.toolCall;
     const itemId = `fc_runtime_${sequence}`;
+    const text = completion.reasoningText;
+    if (text) {
+      const item = { id: `rs_runtime_${sequence}`, type: 'reasoning', summary: [] };
+      const part = { type: 'reasoning_text', text };
+      const identity = { item_id: item.id, output_index: 0, content_index: 0 };
+      events.push(
+        { type: 'response.output_item.added', output_index: 0, item },
+        { type: 'response.content_part.added', ...identity, part: { ...part, text: '' } },
+        { type: 'response.reasoning_text.delta', ...identity, delta: text },
+        { type: 'response.reasoning_text.done', ...identity, text },
+        { type: 'response.content_part.done', ...identity, part },
+        { type: 'response.output_item.done', output_index: 0, item: { ...item, content: [part] } },
+      );
+    }
+    const outputIndex = text ? 1 : 0;
     events.push(
-      { type: 'response.output_item.added', response_id: responseId, output_index: 0, item: { id: itemId, type: 'function_call', call_id: call.id, name: call.name, arguments: '' } },
-      { type: 'response.function_call_arguments.delta', response_id: responseId, item_id: itemId, output_index: 0, delta: call.arguments },
-      { type: 'response.function_call_arguments.done', response_id: responseId, item_id: itemId, output_index: 0, arguments: call.arguments },
-      { type: 'response.output_item.done', response_id: responseId, output_index: 0, item: { id: itemId, type: 'function_call', status: 'completed', call_id: call.id, name: call.name, arguments: call.arguments } },
+      { type: 'response.output_item.added', response_id: responseId, output_index: outputIndex, item: { id: itemId, type: 'function_call', call_id: call.id, name: call.name, arguments: '' } },
+      { type: 'response.function_call_arguments.delta', response_id: responseId, item_id: itemId, output_index: outputIndex, delta: call.arguments },
+      { type: 'response.function_call_arguments.done', response_id: responseId, item_id: itemId, output_index: outputIndex, arguments: call.arguments },
+      { type: 'response.output_item.done', response_id: responseId, output_index: outputIndex, item: { id: itemId, type: 'function_call', status: 'completed', call_id: call.id, name: call.name, arguments: call.arguments } },
     );
   } else {
     const itemId = `msg_runtime_${sequence}`;
@@ -784,6 +808,50 @@ export function buildResponsesSse(completion, sequence) {
   }
   events.push({ type: 'response.completed', response: { id: responseId, status: 'completed', usage: normalizeUsage(completion.usage) } });
   return events.map((event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`).join('');
+}
+
+function chatProbeFixture(body, probe) {
+  const name = 'bgsm_connection_probe';
+  const id = `call_runtime_${probe.id}`;
+  const reasoning = `synthetic reasoning for ${probe.id}`;
+  assert.equal(body.model, probe.model);
+  assert.equal(body.stream, true);
+  assert.equal(body.tool_choice, 'auto');
+  assert.equal(body.thinking, undefined);
+  assert.equal(body.reasoning_effort, undefined);
+  if (probe.id === 'deepseek') {
+    assert.ok(body.max_tokens >= 96);
+  } else {
+    assert.equal(body.max_tokens, undefined);
+    assert.equal(body.max_completion_tokens, 1_024);
+    assert.deepEqual(body.stream_options, { include_usage: true });
+  }
+  assert.deepEqual(body.tools.map((tool) => tool.function.name), [name]);
+  const acknowledgement = body.messages.length > 1;
+  assert.deepEqual(body.messages.map((message) => message.role),
+    acknowledgement ? ['user', 'assistant', 'tool'] : ['user']);
+  if (acknowledgement) {
+    const [, assistant, tool] = body.messages;
+    assert.equal(assistant.reasoning_content, reasoning);
+    assert.equal(assistant.tool_calls[0].id, id);
+    assert.equal(tool.tool_call_id, id);
+    assert.deepEqual(JSON.parse(tool.content), { ok: true, data: { nonce: 'bgsm' } });
+  }
+  const call = { index: 0, id, type: 'function', function: { name, arguments: '{"nonce":"bgsm"}' } };
+  const chunks = [
+    { choices: [{ index: 0, delta: { role: 'assistant', reasoning_content: reasoning } }] },
+    { choices: [{ index: 0, delta: acknowledgement ? { content: 'ok' } : { tool_calls: [call] } }] },
+    {
+      choices: [{ index: 0, delta: {}, finish_reason: acknowledgement ? 'stop' : 'tool_calls' }],
+      usage: { prompt_tokens: 10, completion_tokens: 96, total_tokens: 106 },
+    },
+  ];
+  return {
+    kind: acknowledgement ? 'connection-probe-complete' : 'connection-probe',
+    status: 200,
+    contentType: 'text/event-stream',
+    body: chunks.map((chunk) => `data: ${JSON.stringify(chunk)}\n\n`).join('') + 'data: [DONE]\n\n',
+  };
 }
 
 function normalizeUsage(usage) {

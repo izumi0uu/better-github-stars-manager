@@ -50,7 +50,7 @@ Use it to:
 - filter by language, tags, and untagged status
 - sync only your annotation layer through your own secret GitHub Gist
 - view GitHub Notifications for currently starred repositories through the optional Watch Inbox, with a separate informational count for watched repositories
-- use your own OpenAI, OpenRouter, Anthropic, or compatible AI service with Cubby
+- use your own OpenAI, OpenRouter, Anthropic, DeepSeek, MiniMax, or compatible AI service with Cubby
 
 Ordinary Cubby prompts can authorize bounded tag changes. Every write remains limited by current-turn local evidence, operation limits, and the current write policy.
 
@@ -71,7 +71,7 @@ The Firefox production output is derived from the exact current Chrome productio
 - `browser_specific_settings.gecko.id`: `{5aeb7340-40e6-428d-9566-f3cacbe06352}` — permanent add-on ID; never change it and never reuse it for a different add-on
 - `browser_specific_settings.gecko.strict_min_version`: `140.0`
 - required permissions: `storage`, `alarms`
-- required host permissions: `https://github.com/*`, `https://api.github.com/*`, `https://api.openai.com/*`, `https://openrouter.ai/*`, `https://api.anthropic.com/*`
+- required host permissions for `https://github.com/*`, `https://api.github.com/*`, `https://api.openai.com/*`, `https://openrouter.ai/*`, `https://api.anthropic.com/*`, `https://api.deepseek.com/*`, `https://api.minimax.cn/*`, `https://api.minimax.io/*`
 - optional host permissions: `https://*/*`, `http://localhost/*`, `http://127.0.0.1/*`
 - required data-collection permissions: `authenticationInfo`, `websiteActivity`, `websiteContent`
 - optional data-collection permission: `personalCommunications`
@@ -211,13 +211,21 @@ Mounts the manager on GitHub stars and repository pages. Manifest match patterns
 
 Authenticates the provided token, fetches starred and watched repositories, fetches Notifications only after Watch Inbox is enabled, performs requested bounded public-code search, and syncs annotations through the user's own secret Gist.
 
-### `https://api.openai.com/*`, `https://openrouter.ai/*`, `https://api.anthropic.com/*`
+### `https://api.openai.com/*`, `https://openrouter.ai/*`, `https://api.anthropic.com/*`, `https://api.deepseek.com/*`
 
-Allow a user who configures OpenAI, OpenRouter, or Anthropic to test the connection and run Cubby directly against that service.
+Allow a user who configures OpenAI, OpenRouter, Anthropic, or DeepSeek to test the connection and run Cubby directly against that service.
+
+### `https://api.minimax.cn/*` and `https://api.minimax.io/*`
+
+These required permissions cover MiniMax (China) and MiniMax (Global), respectively. Cubby sends connection tests, task requests, and the API key only to the selected site.
 
 ### Optional custom AI-service hosts
 
-`https://*/*`, `http://localhost/*`, and `http://127.0.0.1/*` are optional host permissions because a custom compatible origin is not known at install time. Options requests access only after an explicit **Allow access** action, and the credential and request remain bound to the exact configured canonical origin, including its port. Denied optional access makes no Provider request.
+`https://*/*`, `http://localhost/*`, and `http://127.0.0.1/*` are optional host permissions because a custom compatible origin is not known at install time.
+
+A custom service on an already authorized host, such as a built-in service’s host, needs no additional browser host permission. For other hosts, Options requests access only when the user selects **Allow access**. If the user declines, Cubby sends no requests to that host.
+
+The API key and data-sharing consent remain bound to the selected provider and exact origin (scheme, hostname, and port). Cubby sends requests only to that origin.
 
 ### Data-collection permissions
 
@@ -257,7 +265,7 @@ repo,gist,notifications,read:user
 7. In Options, select the AI service, confirm the disclosure names the selected service and exact origin, then click the explicit consent action. On Firefox this first prompts for the optional `personalCommunications` data permission; confirm the prompt names only that category.
 8. Enter the model and dedicated AI-service key from reviewer notes, run **Test connection**, and confirm a bounded Cubby task uses only the selected provider.
 9. Negative consent: in a fresh profile, deny the `personalCommunications` prompt. Confirm Stars, sync, Watch, Radar, and local organization remain usable, no Provider request is sent, and no disclosure acceptance is recorded.
-10. For a custom compatible origin, use **Allow access** (a host permission, separate from the data permission) and verify that denying access sends no request.
+10. Test host access separately from the data permission. Configure a custom service on an already authorized built-in host and confirm there is no new host permission prompt. Switch to a host the browser has yet to authorize, select **Allow access**, and decline. Confirm Cubby sends no requests to that host.
 11. Ask Cubby for one ordinary bounded tag change and confirm only the prompt-authorized, locally evidenced change is applied.
 12. Reload after a committed turn and confirm the conversation remains available. Exercise **Retry** only after a visible retryable failure.
 13. Clear the re-fetchable tool cache in Options and confirm final answers and conversation history remain.

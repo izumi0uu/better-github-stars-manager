@@ -24,7 +24,7 @@ The Edge target keeps the complete Chrome-equivalent product:
 - Watch Inbox and Following Radar
 - deterministic Auto Tags
 - Gist Push and Gist Pull through your own secret GitHub Gist, with the same verified create/delete probe used by Chrome
-- Cubby, the local-first AI assistant, with built-in OpenAI, OpenRouter, and Anthropic Providers and user-configured custom compatible Providers
+- Cubby, the local-first AI assistant, with built-in support for OpenAI, OpenRouter, Anthropic, DeepSeek, and MiniMax, plus custom compatible services
 - Provider-backed full-library Organize with Review and Apply
 - the popup and Options pages
 - direct GitHub page and API access
@@ -65,7 +65,7 @@ Use the Microsoft Edge edition to:
 - filter by language, tags, and untagged status
 - sync only your annotation layer through your own secret GitHub Gist
 - view GitHub Notifications for currently starred repositories through the optional Watch Inbox, with a separate informational count for watched repositories
-- use your own OpenAI, OpenRouter, Anthropic, or compatible AI service with Cubby
+- use your own OpenAI, OpenRouter, Anthropic, DeepSeek, MiniMax, or compatible AI service with Cubby
 
 Ordinary Cubby prompts can authorize bounded tag changes. Every write remains limited by current-turn local evidence, operation limits, and the current write policy.
 
@@ -122,7 +122,7 @@ The packaged manifest must equal the Chrome manifest:
 - `manifest_version: 3`
 - a module `background.service_worker`
 - `permissions`: exactly `storage` and `alarms`
-- required `host_permissions`: `https://github.com/*`, `https://api.github.com/*`, `https://api.openai.com/*`, `https://openrouter.ai/*`, `https://api.anthropic.com/*`
+- required `host_permissions` for `https://github.com/*`, `https://api.github.com/*`, `https://api.openai.com/*`, `https://openrouter.ai/*`, `https://api.anthropic.com/*`, `https://api.deepseek.com/*`, `https://api.minimax.cn/*`, `https://api.minimax.io/*`
 - `optional_host_permissions`: `https://*/*`, `http://localhost/*`, `http://127.0.0.1/*`
 - popup, Options, content-script, icon, and web-accessible-resource paths that resolve inside the ZIP
 - no `update_url` and no remote executable code
@@ -170,7 +170,7 @@ Use a new Edge profile and synthetic or dedicated review data. On the exact full
 6. Open Following Radar and verify the `read:user` capability path.
 7. Use **Push** and **Pull** to verify the dedicated secret Gist sync path.
 8. In Options, select the AI service and confirm the disclosure names the selected service and exact origin. Complete the explicit consent action, enter the model and dedicated AI-service key, and run **Test connection**.
-9. For a custom compatible origin, use **Allow access** and verify that denying access sends no request.
+9. Configure a custom service on an already authorized built-in host and confirm there is no new host permission prompt. Switch to a host the browser has yet to authorize, select **Allow access**, and decline. Confirm Cubby sends no requests to that host.
 10. Ask Cubby for one ordinary bounded tag change and confirm only the prompt-authorized, locally evidenced change is applied.
 11. Reload after a committed turn and confirm the conversation remains available. Exercise **Retry** only after a visible retryable failure.
 12. Open Cubby on two GitHub pages and start full-library Organize on one page. Confirm the second page is read-only until the owner disconnects and you explicitly choose **Take control**. Select suggestions in Review, choose **Apply**, and confirm both pages converge on the terminal receipt.
@@ -191,8 +191,12 @@ Organize GitHub starred repositories inside GitHub with local search, filters, t
 - `alarms`: schedules recovery work for durable full-library Organize analysis and approved Apply operations across MV3 service-worker suspension.
 - `https://github.com/*`: mounts the Stars manager and repository tag chip on GitHub pages.
 - `https://api.github.com/*`: verifies the Classic PAT and serves Stars, Watch, Notifications, Following, bounded public-code search, and Gist sync paths.
-- `https://api.openai.com/*`, `https://openrouter.ai/*`, `https://api.anthropic.com/*`: allow a user who configures the corresponding Provider to test the connection and run Cubby directly against that service.
-- Optional custom AI-service hosts (`https://*/*`, `http://localhost/*`, `http://127.0.0.1/*`): connect to a custom compatible origin that is not known at install time. Options requests access only after an explicit **Allow access** action, and the credential and request remain bound to the exact configured canonical origin, including its port. Denied optional access makes no Provider request.
+- `https://api.openai.com/*`, `https://openrouter.ai/*`, `https://api.anthropic.com/*`, `https://api.deepseek.com/*`, `https://api.minimax.cn/*`, and `https://api.minimax.io/*` let users test the connection and run Cubby directly with the selected service.
+- Optional host permissions (`https://*/*`, `http://localhost/*`, `http://127.0.0.1/*`) cover custom compatible services whose addresses are unknown at install time.
+
+A custom service on an already authorized host, such as a built-in service’s host, needs no additional browser host permission. For other hosts, Options requests access only when the user selects **Allow access**. If the user declines, Cubby sends no requests to that host.
+
+The API key and data-sharing consent remain bound to the selected provider and exact origin (scheme, hostname, and port). Cubby sends requests only to that origin.
 
 ### Remote code
 

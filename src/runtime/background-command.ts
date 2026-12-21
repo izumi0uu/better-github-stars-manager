@@ -47,6 +47,7 @@ export interface BackgroundCommandMap {
   syncFull: { payload: { includeOwnedPublic?: boolean }; result: OwnedPublicRepositoryLoadResult & { tagged: number } };
   syncRescan: { payload: undefined; result: { tombstoned: number; revived: number } };
   autoAssignTags: { payload: undefined; result: { tagged: number; remainingUntagged: number } };
+  gistBind: { payload: { gistId: string; accountLogin: string }; result: { gistId: string } };
   gistPush: { payload: undefined; result: { pushed: number; snapshot: number; recreated: boolean } };
   gistPull: { payload: undefined; result: { merged: number; total: number; missing: boolean } };
   getStatus: { payload: undefined; result: SyncStatus };

@@ -62,6 +62,9 @@ export function validateAgentDataDisclosureAcceptance(
     value.provider !== 'openai' &&
     value.provider !== 'openrouter' &&
     value.provider !== 'anthropic' &&
+    value.provider !== 'deepseek' &&
+    value.provider !== 'minimax-cn' &&
+    value.provider !== 'minimax' &&
     value.provider !== 'custom-openai-compatible'
   ) {
     throw new TypeError('Agent disclosure provider is invalid.');

@@ -93,6 +93,8 @@ const chromeHarness = vi.hoisted(() => {
       onAlarm: { addListener() {} },
     },
     runtime: {
+      id: 'synthetic-extension',
+      getURL: (path: string) => `chrome-extension://synthetic-extension/${path}`,
       async sendMessage(message: unknown) {
         messages.push(message);
         sendObserver?.(message);
@@ -171,12 +173,12 @@ function tagMetaRow(): TagMeta {
   };
 }
 
-async function sendBackground(req: BackgroundRequest): Promise<BackgroundResponse> {
+async function sendBackground(req: BackgroundRequest, sender: chrome.runtime.MessageSender = {}): Promise<BackgroundResponse> {
   const listener = chromeHarness.messageListeners.at(-1);
   assert.ok(listener, 'background onMessage listener should be registered');
 
   const responses: BackgroundResponse[] = [];
-  const keepAlive = listener(req, {}, (response) => responses.push(response));
+  const keepAlive = listener(req, sender, (response) => responses.push(response));
   assert.equal(keepAlive, true);
 
   await vi.waitFor(() => assert.equal(responses.length, 1));
@@ -197,6 +199,35 @@ describe('background library mutation contract', () => {
     vi.restoreAllMocks();
     chromeHarness.reset();
     await db.delete();
+  });
+
+  it('accepts Gist binding only from the extension Options page', async () => {
+    await installGitHubCredential();
+    const gistId = '0123456789abcdef0123456789abcdef';
+    const req = { type: 'gistBind', accountLogin: 'octocat', gistId } as const;
+    const sender = { id: chrome.runtime.id, url: chrome.runtime.getURL('src/options/index.html') };
+    const snapshot = { v: 2, tags: {}, tagMeta: {}, exportedAt: '2030-01-01T00:00:00.000Z' };
+    const request = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({
+      id: gistId, public: false, owner: { login: 'octocat' },
+      files: { 'better-github-stars-manager-tags.json': { content: JSON.stringify(snapshot) } },
+    }));
+    for (const invalid of [
+      { ...sender, id: 'different-extension' },
+      { ...sender, url: 'https://github.com/octocat' },
+      { ...sender, url: chrome.runtime.getURL('src/popup/index.html') },
+    ]) {
+      assert.equal((await sendBackground(req, invalid)).ok, false);
+    }
+    assert.equal(request.mock.calls.length, 0);
+    const unbound = await sendBackground({ type: 'gistPull' });
+    assert.equal(unbound.ok, false);
+    assert.deepEqual(await sendBackground(req, sender), { ok: true, data: { gistId } });
+    assert.equal(request.mock.calls.length, 1);
+    assert.equal((await authStore.getConfig()).gistId, gistId);
+    const status = await sendBackground({ type: 'getStatus' });
+    assert.ok(status.ok && status.data && typeof status.data === 'object' && 'progress' in status.data);
+    assert.equal(status.data.progress.phase, 'idle');
+    assert.notEqual(status.data.progress.message, unbound.error);
   });
 
   it('bulk unstars confirmed rows and preserves annotations after a partial failure', async () => {

@@ -32,6 +32,13 @@ export type ErrorMessages = {
   ghNoToken: string;
   ghBadShape: string;
   gistNoToken: string;
+  gistNotBound: string;
+  gistPullRequired: string;
+  gistBackupInvalid: string;
+  gistIdInvalid: string;
+  gistBindFailed: string;
+  gistBindInvalid: string;
+  gistAlreadyBound: string;
   gistCreateFailed: string;
   gistPushFailed: string;
   gistPullFailed: string;
@@ -96,6 +103,13 @@ export const enErrorMessages: ErrorMessages = {
   ghBadShape:
     "GitHub returned an unexpected data shape. Pull may need a full re-sync.",
   gistNoToken: "A GitHub Classic PAT with the gist scope is required for Gist sync.",
+  gistNotBound: "No Gist is linked. Link an existing backup in Options, or use Push to create one.",
+  gistPullRequired: "Choose Gist → Pull on your Stars page. You can push to this backup once the first pull succeeds.",
+  gistBackupInvalid: "Could not verify the complete tag backup. Check the linked Gist and try again.",
+  gistIdInvalid: "Enter just the Gist ID from the end of its URL.",
+  gistBindFailed: "Could not verify the Gist. Check the ID, your GitHub account and token access, then retry.",
+  gistBindInvalid: "Choose a secret Gist owned by this account that contains a complete, valid tag backup.",
+  gistAlreadyBound: "A Gist is already linked on this device.",
   gistCreateFailed:
     "Could not create the sync Gist. Check that the Classic PAT has the gist scope.",
   gistPushFailed:
@@ -168,6 +182,13 @@ export const zhErrorMessages: ErrorMessages = {
   tokenWatchingBadShape: "GitHub 返回了非预期的 Notifications 响应。",
   ghBadShape: "GitHub 返回了非预期的数据结构，可能需要全量重新同步。",
   gistNoToken: "Gist 同步需要带 gist scope 的 GitHub Classic PAT。",
+  gistNotBound: "尚未绑定 Gist。请在选项页绑定已有备份，或用 Push 创建新备份。",
+  gistPullRequired: "请在 Stars 页选择 Gist → Pull。首次拉取备份成功后才能推送。",
+  gistBackupInvalid: "无法验证完整的标签备份。请检查已绑定的 Gist 后重试。",
+  gistIdInvalid: "请只填写 Gist 网址末尾的 ID。",
+  gistBindFailed: "无法验证 Gist。请检查 ID、GitHub 账号和 Token 权限后重试。",
+  gistBindInvalid: "请选择当前账号下包含完整有效标签备份的 Secret Gist。",
+  gistAlreadyBound: "这台设备已绑定 Gist。",
   gistCreateFailed:
     "无法创建同步用 Gist，请确认 Classic PAT 具有 gist scope。",
   gistPushFailed:

@@ -5,7 +5,7 @@ import type {
   GitHubCredentialStatus,
 } from "@/types";
 import { encrypt, decrypt } from "./crypto";
-import { TOKEN_EMPTY } from "@/api/errors";
+import { GIST_ALREADY_BOUND, GIST_PULL_FAILED, TOKEN_EMPTY } from "@/api/errors";
 import { probeTokenCapabilities } from "./token-probe";
 import {
   normalizeOnboardingStage,
@@ -130,6 +130,7 @@ const DEFAULT_CONFIG: Config = {
   defaultView: "table",
   lastSyncStarredAt: null,
   gistId: null,
+  gistPendingPullId: null,
   gistSyncCursor: null,
   username: null,
   avatarUrl: null,
@@ -234,10 +235,6 @@ function mergeStoredConfig(stored: Partial<Config>): Config {
   return {
     ...DEFAULT_CONFIG,
     ...stored,
-    agentProvider: normalizeAgentProviderConfig({
-      ...DEFAULT_CONFIG.agentProvider,
-      ...stored.agentProvider,
-    }),
     agentDataDisclosureAcceptance: normalizeAgentDataDisclosureAcceptance(
       stored.agentDataDisclosureAcceptance,
     ),
@@ -330,6 +327,8 @@ function withNormalizedConfig(config: Config): Config {
   );
   return {
     ...config,
+    gistPendingPullId: typeof config.gistId === 'string' && config.gistId === config.gistPendingPullId
+      ? config.gistId : null,
     agentProvider: normalizeAgentProviderConfig(config.agentProvider),
     agentDataDisclosureAcceptance: normalizeAgentDataDisclosureAcceptance(config.agentDataDisclosureAcceptance),
     storeRatingPrompt: normalizeStoreRatingPromptState(config.storeRatingPrompt),
@@ -775,6 +774,21 @@ export const authStore = {
     });
   },
 
+  async bindGistIfUnbound(snapshot: GitHubCredentialSnapshot, gistId: string): Promise<void> {
+    await mutateStoredConfig((current) => {
+      assertMainCredential(current, snapshot);
+      if (current.gistId) throw new Error(GIST_ALREADY_BOUND);
+      return { ...current, gistId, gistPendingPullId: gistId, gistSyncCursor: null };
+    });
+  },
+
+  async completeGistRecovery(snapshot: GitHubCredentialSnapshot, gistId: string): Promise<void> {
+    await mutateStoredConfig((current) => {
+      assertMainCredential(current, snapshot);
+      if (current.gistId !== gistId) throw new Error(GIST_PULL_FAILED);
+      return { ...current, gistPendingPullId: null };
+    });
+  },
 
   /** The decrypted AI service API key, or null. Held only in memory. */
   async getAgentApiKey(): Promise<string | null> {

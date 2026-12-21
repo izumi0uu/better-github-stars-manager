@@ -649,6 +649,7 @@ function tracedSummaryProvider(
         const resolved = typeof result === 'function' ? result() : result;
         if (resolved instanceof Error) throw resolved;
         input.onStreamEvent?.({ type: 'response_start' });
+        input.onStreamEvent?.({ type: 'reasoning_progress' });
         if (resolved?.content) {
           input.onStreamEvent?.({ type: 'text_delta', delta: resolved.content });
         }

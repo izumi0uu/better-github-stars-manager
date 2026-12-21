@@ -21,6 +21,20 @@ Cubby 有两条执行路径：
 
 Cubby 不会自主执行后台目标，也没有文件系统、Shell 或多 Agent 工具。它不保存隐藏推理，Provider 自己的会话状态也不是事实依据。
 
+## DeepSeek
+
+内置 DeepSeek 通过 Chat Completions 直连 `https://api.deepseek.com/v1`。在选项页可选择 [DeepSeek V4 Pro 或 V4.1 Flash](https://api-docs.deepseek.com/zh-cn/quick_start/pricing/)，两者均预设 1M 上下文窗口，默认使用 V4 Pro。已有的自定义连接可以继续使用。即使地址相同，改用内置服务也需要重新输入密钥并确认数据共享。
+
+直连 `https://api.deepseek.com` 时，Cubby 保留 DeepSeek [默认开启的思考模式](https://api-docs.deepseek.com/zh-cn/guides/thinking_mode/)，由模型自动选择工具。连接测试和仓库整理仍会校验返回的工具名和参数。使用 Chat Completions 时，Cubby 只在内存中暂存本轮工具调用所需的思考内容，恢复会话时会把过去的交互标为不可信历史。自定义服务使用 Responses API 时，Cubby 随工具结果回传[原始调用 ID](https://api-docs.deepseek.com/zh-cn/guides/tool_calls/)。
+
+下拉列表使用内置预设。请求中的模型 ID 对应 DeepSeek [模型列表](https://api-docs.deepseek.com/zh-cn/api/list-models/)里的 `deepseek-v4-pro` 和 `deepseek-flash`。日期后缀标识当前模型版本，调用时无需填写。
+
+## MiniMax
+
+按签发密钥的站点选择 **MiniMax（中国站）** 或 **MiniMax（国际站）**。Cubby 通过 Chat Completions 直连[中国站](https://platform.minimax.cn/docs/api-reference/text-openai-api)的 `https://api.minimax.cn/v1` 或[国际站](https://platform.minimax.io/docs/api-reference/text-openai-api)的 `https://api.minimax.io/v1`。两个站点分别确认数据共享。切换站点需重新输入密钥，保存时会替换原密钥。
+
+内置模型为 M4（默认）、M4 Highspeed（仅按量付费）、M3.1 Flash 和 M3，均预设 1M 上下文。Cubby 保留默认思考模式，让模型自动选择工具。思考内容仅在内存中暂存，用于同一轮工具调用的后续请求。连接测试会核对模型调用的工具、参数和收到工具结果后的回复。
+
 ## 所有权模型
 
 每一层只负责自己的边界：

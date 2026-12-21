@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MAX_PROVIDER_RESPONSE_BYTES } from '@/agent-harness/provider';
+import { testRegisteredAgentProviderConnection } from '@/agent-harness/provider-registry';
 import { createOpenAICompatibleProvider } from '@/agent-harness/providers/openai-compatible';
 import type { ModelStreamEvent } from '@/agent-harness/provider-stream';
 
@@ -186,7 +187,174 @@ describe('OpenAI-compatible streaming adapter', () => {
     expect(observed.at(-1)).toEqual({ type: 'response_end', finishReason: 'tool_calls' });
   });
 
-  it('keeps custom-compatible streaming requests free of optional usage options', async () => {
+  it.each([
+    ['deepseek', 'responses', 'https://relay.example/v2', '', 'deepseek-v4-pro', 'api.deepseek.com'],
+    ['custom-openai-compatible', 'chat-completions', 'https://API.DEEPSEEK.COM:443/v1', 'test-model', 'test-model', 'api.deepseek.com'],
+    ['minimax-cn', 'responses', 'https://relay.example/v2', '', 'MiniMax-M4', 'api.minimax.cn'],
+    ['minimax', null, null, 'MiniMax-M4-Highspeed', 'MiniMax-M4-Highspeed', 'api.minimax.io'],
+    ['minimax-cn', null, null, 'MiniMax-M3.1-Flash', 'MiniMax-M3.1-Flash', 'api.minimax.cn'],
+    ['minimax', null, null, 'MiniMax-M3', 'MiniMax-M3', 'api.minimax.io'],
+  ] as const)('lets %s choose the probe tool and continues thinking after its result', async (
+    provider, protocol, baseUrl, model, expectedModel, host,
+  ) => {
+    const requests: Record<string, unknown>[] = [];
+    const result = await testRegisteredAgentProviderConnection({
+      provider, protocol, baseUrl, model,
+      apiKey: 'sk-test',
+      fetchImpl: async (url, init) => {
+        expect(String(url)).toBe(`https://${host}/v1/chat/completions`);
+        expect(init?.redirect).toBe('error');
+        expect(new Headers(init?.headers).get('authorization')).toBe('Bearer sk-test');
+        requests.push(JSON.parse(String(init?.body)));
+        return sseResponse(requests.length === 1 ? [
+          chunk({ reasoning_content: 'step-' }),
+          chunk({ reasoning_content: 'one' }),
+          chunk({ tool_calls: [{
+            index: 0, id: 'probe', type: 'function',
+            function: { name: 'bgsm_connection_probe', arguments: '{"nonce":' },
+          }] }),
+          chunk({ tool_calls: [{ index: 0, function: { arguments: '"bgsm"}' } }] }),
+          { ...chunk({}, 'tool_calls'), usage: usageChunk().usage },
+          '[DONE]',
+        ] : [
+          chunk({ reasoning_content: 'step-two' }),
+          chunk({ content: 'Ready' }),
+          { ...chunk({ content: '' }, 'stop'), usage: usageChunk().usage },
+          '[DONE]',
+        ]);
+      },
+    });
+
+    expect(result.capabilities.namedToolRoundTrip).toBe(true);
+    expect(result.preview).toBe('Ready');
+    expect(result.profileIdentityVersion).toBe(`${provider}-chat-completions:v1`);
+    for (const request of requests) {
+      expect(request.model).toBe(expectedModel);
+      if (provider === 'minimax-cn' || provider === 'minimax') {
+        expect(request.stream_options).toEqual({ include_usage: true });
+        expect(request.max_completion_tokens).toBeGreaterThan(64);
+        expect(request).not.toHaveProperty('max_tokens');
+        if (model === 'MiniMax-M3') expect(request.reasoning_split).toBe(true);
+      } else {
+        expect(request).not.toHaveProperty('stream_options');
+        expect(request).not.toHaveProperty('reasoning_split');
+        expect(request.max_tokens).toBeGreaterThan(64);
+      }
+      expect(request).not.toHaveProperty('thinking');
+      expect(request).not.toHaveProperty('reasoning_effort');
+      expect(request.tool_choice).toBe('auto');
+    }
+    expect(requests[1].messages).toMatchObject([
+      { role: 'user' },
+      { role: 'assistant', reasoning_content: 'step-one', tool_calls: [{ id: 'probe' }] },
+      { role: 'tool', tool_call_id: 'probe' },
+    ]);
+  });
+
+  it('keeps MiniMax tool calls usable when adaptive thinking omits reasoning', async () => {
+    const requests: Array<{ messages: unknown[] }> = [];
+    const result = await testRegisteredAgentProviderConnection({
+      provider: 'minimax-cn', model: 'MiniMax-M4', apiKey: 'synthetic-key',
+      fetchImpl: async (_url, init) => {
+        requests.push(JSON.parse(String(init?.body)));
+        return sseResponse(requests.length === 1 ? [
+          chunk({ role: 'assistant', content: '', tool_calls: [{
+            index: 0, id: 'probe', type: 'function',
+            function: { name: 'bgsm_connection_probe', arguments: '{"nonce":"bgsm"}' },
+          }] }, 'tool_calls'),
+          usageChunk(), '[DONE]',
+        ] : [
+          { ...chunk({ role: 'assistant', content: 'Done' }, 'stop'), usage: usageChunk().usage },
+          '[DONE]',
+        ]);
+      },
+    });
+    expect(result.preview).toBe('Done');
+    expect(requests[1].messages[1]).toMatchObject({
+      role: 'assistant', content: '', tool_calls: [{ id: 'probe' }],
+    });
+    expect(requests[1].messages[1]).not.toHaveProperty('reasoning_content');
+  });
+
+  it('rejects a MiniMax error status even when the event contains a complete answer', async () => {
+    const provider = createOpenAICompatibleProvider({
+      provider: 'minimax', model: 'MiniMax-M4', apiKey: 'synthetic-key',
+      hostPermissionCheck: async () => true,
+      fetchImpl: async () => sseResponse([
+        { ...chunk({ content: 'partial' }, 'stop'), base_resp: { status_code: 1004 } },
+        '[DONE]',
+      ]),
+    });
+    await expect(provider.generate({ messages: [], tools: [], maxOutputTokens: 256 }))
+      .rejects.toMatchObject({ code: 'protocol_error' });
+  });
+
+  it('keeps reasoning out of the tool result and reports progress without exposing text', async () => {
+    const observed: ModelStreamEvent[] = [];
+    const provider = createOpenAICompatibleProvider({
+      provider: 'custom-openai-compatible',
+      baseUrl: 'https://api.deepseek.com',
+      model: 'test-model',
+      apiKey: 'sk-test',
+      hostPermissionCheck: async () => true,
+      fetchImpl: async () => sseResponse([
+        chunk({ reasoning_content: 'private' }),
+        chunk({ tool_calls: [{
+          index: 0, id: 'tags', type: 'function', function: { name: 'list_tags', arguments: '{}' },
+        }] }),
+        { ...chunk({ content: '' }, 'tool_calls'), usage: usageChunk().usage },
+        '[DONE]',
+      ]),
+    });
+    const request = provider.prepare({
+      messages: [{ role: 'user', content: 'List tags' }],
+      tools: [{ name: 'list_tags', description: 'List tags', risk: 'read' }],
+      toolChoice: 'required',
+      onStreamEvent: (event) => observed.push(event),
+      maxOutputTokens: 256,
+    });
+    const requestBody = JSON.parse(request.serializedRequestBody);
+    expect(requestBody).not.toHaveProperty('thinking');
+    expect(requestBody).toMatchObject({ max_tokens: 256, tool_choice: 'auto' });
+    await expect(request.execute()).resolves.toEqual({
+      toolCalls: [{ id: 'tags', name: 'list_tags', arguments: {} }],
+      finishReason: 'tool_calls',
+      usage: { inputTokens: 8, outputTokens: 2, totalTokens: 10 },
+    });
+    expect(observed).toContainEqual({ type: 'reasoning_progress' });
+    expect(JSON.stringify(observed)).not.toContain('private');
+  });
+
+  it('keeps restored DeepSeek tool results in context without replaying incomplete calls', () => {
+    const provider = createOpenAICompatibleProvider({
+      provider: 'custom-openai-compatible',
+      baseUrl: 'https://api.deepseek.com/v1',
+      model: 'test-model',
+      apiKey: 'sk-test',
+    });
+    const request = provider.prepare({
+      messages: [
+        { role: 'system', content: 'Use available tools.' },
+        { role: 'user', content: 'List tags' },
+        { role: 'assistant', content: '', toolCalls: [{ id: 'tags', name: 'list_tags', arguments: {} }] },
+        { role: 'tool', toolName: 'list_tags', toolCallId: 'tags', content: '{"ok":true,"data":["sample"]}' },
+        { role: 'assistant', content: 'One tag.' },
+        { role: 'user', content: 'Which one?' },
+      ],
+      tools: [{ name: 'list_tags', description: 'List tags', risk: 'read' }],
+      maxOutputTokens: 256,
+    });
+    const { messages } = JSON.parse(request.serializedRequestBody);
+    expect(messages[0]).toEqual({ role: 'system', content: 'Use available tools.' });
+    expect(messages.at(-1)).toEqual({ role: 'user', content: 'Which one?' });
+    expect(messages.slice(1, -1).every((message: { role: string }) => message.role === 'user')).toBe(true);
+    expect(request.serializedRequestBody).toContain('sample');
+    expect(request.serializedRequestBody).toContain('One tag.');
+    expect(request.serializedRequestBody).not.toContain('reasoning_content');
+    expect(request.inspection.serializedHistoryBytes).toBe(encoder.encode(JSON.stringify(messages)).length);
+  });
+
+  it('keeps other custom-compatible requests free of vendor options', async () => {
     let requestBody: Record<string, unknown> | undefined;
     const provider = createOpenAICompatibleProvider({
       provider: 'custom-openai-compatible',
@@ -204,6 +372,7 @@ describe('OpenAI-compatible streaming adapter', () => {
       .resolves.toMatchObject({ content: 'OK', finishReason: 'stop' });
     expect(requestBody?.stream).toBe(true);
     expect(requestBody).not.toHaveProperty('stream_options');
+    expect(requestBody).not.toHaveProperty('thinking');
   });
 
   it.each([
@@ -228,6 +397,21 @@ describe('OpenAI-compatible streaming adapter', () => {
     ['usage mixed with choices', [
       { ...chunk({ content: 'complete' }), usage: usageChunk().usage },
       chunk({}, 'stop'),
+      '[DONE]',
+    ]],
+    ['usage mixed with new terminal content', [
+      { ...chunk({ content: 'complete' }, 'stop'), usage: usageChunk().usage },
+      '[DONE]',
+    ]],
+    ['duplicate usage after terminal usage', [
+      chunk({ content: 'complete' }),
+      { ...chunk({}, 'stop'), usage: usageChunk().usage },
+      usageChunk(),
+      '[DONE]',
+    ]],
+    ['inconsistent terminal usage', [
+      chunk({ content: 'complete' }),
+      { ...chunk({}, 'stop'), usage: { ...usageChunk().usage, total_tokens: 99 } },
       '[DONE]',
     ]],
   ])('fails closed for %s', async (_name, events) => {

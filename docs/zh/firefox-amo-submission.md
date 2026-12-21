@@ -50,7 +50,7 @@ Better GitHub Stars Manager 把 GitHub Stars 页面变成本地优先的仓库�
 - 按语言、标签和未打标签状态筛选；
 - 通过自己的 Secret GitHub Gist 只同步批注层；
 - 通过可选的 Watch Inbox 查看当前已 Star 仓库的 GitHub 通知，并单独查看已 Watch 仓库的参考计数；
-- 使用自己的 OpenAI、OpenRouter、Anthropic 或兼容 AI 服务运行 Cubby。
+- 使用自己的 OpenAI、OpenRouter、Anthropic、DeepSeek、MiniMax 或兼容 AI 服务运行 Cubby。
 
 普通 Cubby 提示词可以授权有界的标签修改。每次写入仍受本轮本地证据、操作限制和当前写策略约束。
 
@@ -71,7 +71,7 @@ Firefox 生产输出从当前 Chrome 生产清单精确推导而来，只修改�
 - `browser_specific_settings.gecko.id`：`{5aeb7340-40e6-428d-9566-f3cacbe06352}`——永久附加组件 ID；不要更改，也不要将其复用到其他附加组件；
 - `browser_specific_settings.gecko.strict_min_version`：`140.0`；
 - 必需权限：`storage`、`alarms`；
-- 必需主机权限：`https://github.com/*`、`https://api.github.com/*`、`https://api.openai.com/*`、`https://openrouter.ai/*`、`https://api.anthropic.com/*`；
+- 必需主机权限包括 `https://github.com/*`、`https://api.github.com/*`、`https://api.openai.com/*`、`https://openrouter.ai/*`、`https://api.anthropic.com/*`、`https://api.deepseek.com/*`、`https://api.minimax.cn/*`、`https://api.minimax.io/*`。
 - 可选主机权限：`https://*/*`、`http://localhost/*`、`http://127.0.0.1/*`；
 - 必需数据收集权限：`authenticationInfo`、`websiteActivity`、`websiteContent`；
 - 可选数据收集权限：`personalCommunications`；
@@ -211,13 +211,21 @@ runtime verifier 会运行完整 Vitest 与 regression、Firefox 生产构建、
 
 验证用户提供的 Token，获取 Star 和 Watch 仓库；只有启用 Watch Inbox 后才获取 Notifications；按请求执行有界的公开代码搜索；通过用户自己的 Secret Gist 同步批注。
 
-### `https://api.openai.com/*`、`https://openrouter.ai/*`、`https://api.anthropic.com/*`
+### `https://api.openai.com/*`、`https://openrouter.ai/*`、`https://api.anthropic.com/*`、`https://api.deepseek.com/*`
 
-当用户配置 OpenAI、OpenRouter 或 Anthropic 后，用于测试连接，并让 Cubby 直接连接对应服务运行。
+当用户配置 OpenAI、OpenRouter、Anthropic 或 DeepSeek 后，用于测试连接，并让 Cubby 直接连接对应服务运行。
+
+### `https://api.minimax.cn/*` 和 `https://api.minimax.io/*`
+
+这两项必需的主机权限分别对应 MiniMax（中国站）和 MiniMax（国际站）。Cubby 仅向用户所选站点发送连接测试请求、任务请求和 API Key。
 
 ### 可选的自定义 AI 服务主机
 
-由于安装时不知道自定义兼容服务的地址，manifest 将 `https://*/*`、`http://localhost/*` 和 `http://127.0.0.1/*` 声明为可选主机权限。Options 只有在用户明确点击 **Allow access** 后才会请求访问，并且凭据和请求仍绑定到精确的规范化服务地址，包括端口。拒绝可选访问后，扩展不会发起 Provider 请求。
+由于安装时不知道自定义兼容服务的地址，manifest 将 `https://*/*`、`http://localhost/*` 和 `http://127.0.0.1/*` 声明为可选主机权限。
+
+如果自定义服务使用浏览器已授权的主机，例如内置服务的主机，就无需额外授予主机权限。对于尚未授权的主机，只有在用户点击 **允许访问** 时，Options 才会请求访问。如果用户拒绝，Cubby 不会向该主机发送请求。
+
+API 密钥和数据共享授权只适用于所选服务及其精确来源（协议、主机名和端口）。Cubby 只向该来源发送请求。
 
 ### 数据收集权限
 
@@ -257,7 +265,7 @@ repo,gist,notifications,read:user
 7. 在 Options 中选择 AI 服务，确认披露文案写明选定服务和精确地址，然后点击明确的同意操作。在 Firefox 上这会先弹出可选的 `personalCommunications` 数据权限请求；确认提示只包含该类别。
 8. 输入审核备注中的模型和专用 AI 服务 Key，运行 **Test connection**，并确认有界的 Cubby 任务只使用选定的 Provider。
 9. 负向同意测试：在新的配置文件中拒绝 `personalCommunications` 提示。确认 Stars、同步、Watch、Radar 和本地整理仍然可用，不会发送任何 Provider 请求，也不会记录披露接受。
-10. 对自定义兼容地址点击 **Allow access**（主机权限，与数据权限相互独立），并确认拒绝访问后不会发起请求。
+10. 将主机权限与数据权限分开测试。为自定义服务填写已授权的内置服务地址，确认浏览器不会再次请求主机权限。再换用尚未授权的主机，点击 **允许访问** 后拒绝授权，确认 Cubby 未向该主机发送请求。
 11. 让 Cubby 执行一次普通且有界的标签修改，确认只应用提示词授权且有本地证据支持的变化。
 12. 在一次 turn 提交后重新加载页面，确认对话仍然可用。只有出现可见的可重试失败后才测试 **Retry**。
 13. 在 Options 中清除可重新获取的工具缓存，确认最终答案和对话历史仍保留。

@@ -15,6 +15,9 @@ const fullProductManifest = Object.freeze({
     'https://api.github.com/*',
     'https://api.openai.com/*',
     'https://api.anthropic.com/*',
+    'https://api.deepseek.com/*',
+    'https://api.minimax.cn/*',
+    'https://api.minimax.io/*',
     'https://github.com/*',
     'https://openrouter.ai/*',
   ],
@@ -56,7 +59,10 @@ test('Edge manifest projects the exact full Chrome permission surface', () => {
   assert.deepEqual(evidence.optionalPermissions, []);
   assert.deepEqual(evidence.hostPermissions, [
     'https://api.anthropic.com/*',
+    'https://api.deepseek.com/*',
     'https://api.github.com/*',
+    'https://api.minimax.cn/*',
+    'https://api.minimax.io/*',
     'https://api.openai.com/*',
     'https://github.com/*',
     'https://openrouter.ai/*',

@@ -31,6 +31,11 @@ const OPTIONS_PATH = '/src/options/index.html';
 const PROVIDER_ORIGIN = 'https://api.openai.com';
 const PROVIDER_BASE_URL = `${PROVIDER_ORIGIN}/v1`;
 const MODEL = 'runtime-responses-model';
+const BUILT_IN_CHAT_PROVIDERS = [
+  { id: 'deepseek', label: /^DeepSeek$/i, origin: 'https://api.deepseek.com', model: 'deepseek-v4-pro' },
+  { id: 'minimax-cn', label: /^MiniMax \(China\)$/i, origin: 'https://api.minimax.cn', model: 'MiniMax-M4' },
+  { id: 'minimax', label: /^MiniMax \(Global\)$/i, origin: 'https://api.minimax.io', model: 'MiniMax-M4' },
+];
 const GITHUB_CREDENTIAL = 'github_pat_runtime_fixture_only';
 const PROVIDER_CREDENTIAL = 'runtime-provider-key';
 const REPOSITORY = 'runtime-user/runtime-durable-artifact';
@@ -202,6 +207,9 @@ async function run() {
   });
 
   await stage('configure-provider', async () => {
+    for (const service of BUILT_IN_CHAT_PROVIDERS) {
+      await verifyBuiltInChatProvider(page, service);
+    }
     await saveProvider(page);
   });
 
@@ -213,6 +221,8 @@ async function run() {
       baseUrl: PROVIDER_BASE_URL,
       model: MODEL,
       hasKey: true,
+      credentialScopeMatches: true,
+      contextWindow: 32_768,
       disclosureRendered: true,
       hostAccessGranted: true,
       capabilityReady: true,
@@ -483,11 +493,13 @@ function handleCoreRequest(main, request) {
     main.initialSourceReaderAbsent = true;
     main.sourceRequestCount += 1;
     main.action = 'source';
-    return toolCall(SOURCE_CALL_ID, 'get_star', { full_name: REPOSITORY }, 'source-get-star', {
+    const source = toolCall(SOURCE_CALL_ID, 'get_star', { full_name: REPOSITORY }, 'source-get-star', {
       input_tokens: 27_009,
       output_tokens: 10,
       total_tokens: 27_019,
     });
+    source.completion.reasoningText = PREMATURE_MARKER;
+    return source;
   }
 
   const completingArtifact = main.action === 'pages'
@@ -869,24 +881,13 @@ async function acceptAgentDataDisclosure(targetPage, expectedProvider, expectedO
 
 
 
-async function saveProvider(targetPage) {
+async function selectProvider(targetPage, label) {
   runtime.providerConfigStep = 'open-menu';
   await clickElementTextTrusted(targetPage, '#agent-provider', /.+/);
   runtime.providerConfigStep = 'menu-opened';
   await targetPage.waitForSelector('[role="option"]', { visible: true, timeout: SETUP_TIMEOUT_MS });
   runtime.providerConfigStep = 'menu-options-ready';
-  await clickElementTextTrusted(
-    targetPage,
-    '[role="option"]',
-    /^Custom AI service$/i,
-  );
-  runtime.providerConfigStep = 'custom-selected';
-  await targetPage.waitForFunction(
-    () => /custom/i.test(document.querySelector('#agent-provider')?.textContent ?? '')
-      && !!document.querySelector('#agent-base-url'),
-    { timeout: SETUP_TIMEOUT_MS },
-  );
-  runtime.providerConfigStep = 'custom-fields-ready';
+  await clickElementTextTrusted(targetPage, '[role="option"]', label);
   await targetPage.evaluate(() => {
     for (const content of document.querySelectorAll('[role="listbox"][data-state="closed"]')) {
       const animationName = getComputedStyle(content).animationName.split(',')[0]?.trim() ?? '';
@@ -899,6 +900,52 @@ async function saveProvider(targetPage) {
     'Provider menu did not release its pointer lock.',
   );
   runtime.providerConfigStep = 'menu-unlocked';
+}
+
+async function verifyBuiltInChatProvider(targetPage, { id, label, origin, model }) {
+  await selectProvider(targetPage, label);
+  runtime.providerConfigStep = `${id}-selected`;
+  await targetPage.waitForSelector('#agent-model[role="combobox"]', {
+    visible: true, timeout: SETUP_TIMEOUT_MS,
+  });
+  assert.equal(await targetPage.evaluate(() => (
+    document.querySelector('#agent-base-url, #agent-provider-context-window, #agent-protocol-label') === null
+  )), true);
+  await typeValue(targetPage, '#agent-api-key', PROVIDER_CREDENTIAL);
+  await acceptAgentDataDisclosure(targetPage, id, origin);
+  provider.chatProbe = { id, origin, model };
+  try {
+    await submitProvider(targetPage);
+  } finally {
+    provider.chatProbe = null;
+  }
+  assert.deepEqual(await readSafeConfig(targetPage, origin), {
+    username: 'runtime-user',
+    provider: id,
+    protocol: null,
+    baseUrl: null,
+    model,
+    hasKey: true,
+    credentialScopeMatches: true,
+    contextWindow: id === 'deepseek' ? 1_048_576 : 1_000_000,
+    disclosureRendered: true,
+    hostAccessGranted: true,
+    capabilityReady: true,
+  });
+  assert.deepEqual(provider.httpFixtureCapture
+    .filter((entry) => entry.route === `${id}-chat`)
+    .map((entry) => entry.kind), ['connection-probe', 'connection-probe-complete']);
+}
+
+async function saveProvider(targetPage) {
+  await selectProvider(targetPage, /^Custom AI service$/i);
+  runtime.providerConfigStep = 'custom-selected';
+  await targetPage.waitForFunction(
+    () => /custom/i.test(document.querySelector('#agent-provider')?.textContent ?? '')
+      && !!document.querySelector('#agent-base-url'),
+    { timeout: SETUP_TIMEOUT_MS },
+  );
+  runtime.providerConfigStep = 'custom-fields-ready';
   await targetPage.evaluate(() => {
     const details = document.querySelector('[data-testid="agent-advanced-settings"]');
     if (!(details instanceof HTMLDetailsElement)) throw new Error('Agent advanced settings are unavailable.');
@@ -939,6 +986,10 @@ async function saveProvider(targetPage) {
   }
   runtime.providerConfigStep = 'host-permission-ready';
   await acceptAgentDataDisclosure(targetPage, 'custom-openai-compatible', PROVIDER_ORIGIN);
+  await submitProvider(targetPage);
+}
+
+async function submitProvider(targetPage) {
   await targetPage.waitForFunction(
     () => [...document.querySelectorAll('button')].some((button) => (
       /^Save & test$/i.test(button.textContent?.trim() ?? '') && !button.disabled
@@ -948,12 +999,9 @@ async function saveProvider(targetPage) {
   runtime.providerConfigStep = 'save-enabled';
   await clickText(targetPage, /^Save & test$/i);
   runtime.providerConfigStep = 'save-clicked';
-  await waitUntil(
-    () => targetPage.evaluate(() => [...document.querySelectorAll('[role="status"], [role="alert"], .gsm-status-note')]
-      .some((node) => node.textContent?.includes('Saved · Connected'))),
-    SETUP_TIMEOUT_MS,
-    'Provider connection was not saved through the production Options flow.',
-  );
+  await targetPage.waitForSelector('[data-testid="agent-connection-status"][role="status"]', {
+    visible: true, timeout: SETUP_TIMEOUT_MS,
+  });
 }
 
 async function readSafeConfig(targetPage, providerOrigin) {
@@ -967,6 +1015,9 @@ async function readSafeConfig(targetPage, providerOrigin) {
       baseUrl: agent?.baseUrl ?? null,
       model: agent?.model ?? null,
       hasKey: !!agent?.apiKeyEncrypted,
+      credentialScopeMatches: agent?.credentialScope?.provider === agent?.provider
+        && agent?.credentialScope?.origin === origin,
+      contextWindow: agent?.capability?.contextCapability?.contextWindow ?? null,
       disclosureRendered: !!document.querySelector('[data-testid="agent-data-disclosure"]'),
       hostAccessGranted: await chrome.permissions.contains({ origins: [`${new URL(origin).protocol}//${new URL(origin).hostname}/*`] }),
       capabilityReady: agent?.capability?.namedToolRoundTrip === true,
@@ -1807,6 +1858,7 @@ function safeHttpMethod(value) {
 function safeRouteLabel(value) {
   return [
     'responses',
+    ...BUILT_IN_CHAT_PROVIDERS.map(({ id }) => `${id}-chat`),
     'github-user',
     'github-starred',
     'github-watch-scope',
@@ -1908,6 +1960,7 @@ function safeProviderConfigStep(value) {
     'not-started',
     'open-menu',
     'menu-opened',
+    ...BUILT_IN_CHAT_PROVIDERS.map(({ id }) => `${id}-selected`),
     'custom-selected',
     'custom-fields-ready',
     'menu-unlocked',

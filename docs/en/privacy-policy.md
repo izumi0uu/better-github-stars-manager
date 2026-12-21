@@ -110,13 +110,16 @@ Depending on the features you choose, the extension connects directly to:
 - `https://api.openai.com/*` when OpenAI is selected
 - `https://openrouter.ai/*` when OpenRouter is selected
 - `https://api.anthropic.com/*` when Anthropic is selected
-- a custom OpenAI-compatible HTTPS origin, or HTTP loopback origin, that you enter and explicitly allow
+- `https://api.deepseek.com/*` when DeepSeek is selected
+- `https://api.minimax.cn/*` when MiniMax (China) is selected
+- `https://api.minimax.io/*` when MiniMax (Global) is selected
+- a custom OpenAI-compatible HTTPS origin, or HTTP loopback origin, that you configure and approve for data sharing
 
 Provider and GitHub requests do not pass through a developer-operated proxy.
 
 ## Cubby data sharing
 
-Options shows a collapsed informational summary naming the selected provider and exact canonical origin. This notice does not grant host permission or block built-in Provider use.
+Options shows a collapsed summary naming the selected provider and exact canonical origin. Viewing it grants neither host access nor consent to share data.
 
 Cubby runs only after you complete the explicit disclosure action that records the versioned acceptance of the selected provider and exact origin. On Firefox, the same action first requests the optional `personalCommunications` data permission, and acceptance is recorded only when the browser grants it. Declining or revoking that permission disables only the dependent Cubby AI request; Stars, sync, Watch, Radar, local organization, and GitHub API features remain usable.
 
@@ -129,6 +132,8 @@ Cubby may send these task-data categories to your selected AI service when neede
 - the visible, bounded tag taxonomy
 - protocol observations, including tool definitions, bounded tool results, interaction choices, and app-authored summaries
 
+When using Chat Completions with DeepSeek or MiniMax, Cubby temporarily holds the model’s reasoning in memory and sends it back to the same service with tool results during the same turn. It does not save this reasoning in conversation history or logs.
+
 Indexed code search is not exhaustive. GitHub searches its default-branch index, which may omit files or return partial results. The extension revalidates repositories as public and non-archived, reads bounded matching Git blobs, and treats every snippet as untrusted data.
 
 The private-note and repository-code tools are available during ordinary turns. The runtime enforces repository scope, tool authorization, and result bounds, but it does not semantically classify your prompt. Cubby's trusted instructions limit these tools to requests that call for the corresponding data. Notes and code snippets are treated as untrusted data. A committed tool result may be stored locally and sent again or summarized only to the same bound AI provider during follow-up turns.
@@ -140,7 +145,7 @@ Cubby does not send these categories as model-visible task data by default:
 - your GitHub token
 - unrelated or out-of-scope stars
 
-The selected AI-service key must be sent to its bound origin for authentication. OpenAI, OpenRouter, and custom OpenAI-compatible services use an `Authorization: Bearer` header. Anthropic uses an `x-api-key` header. The key is not included in prompts, tool payloads, or logs. The GitHub token is never sent to an AI service.
+The selected AI-service key must be sent to its bound origin for authentication. OpenAI, OpenRouter, DeepSeek, MiniMax, and custom OpenAI-compatible services use the `Authorization: Bearer` header. Anthropic uses the `x-api-key` header. The key is not included in prompts, tool payloads, or logs. The GitHub token is never sent to an AI service.
 
 GitHub receives only data needed for a requested GitHub feature:
 
@@ -151,9 +156,13 @@ No analytics software development kit, ad network, tracking service, developer p
 
 ## Host permissions
 
-The manifest requires GitHub page and API hosts plus the OpenAI, OpenRouter, and Anthropic hosts. Custom compatible services use optional host permissions.
+The manifest requires host access for GitHub pages, the GitHub API, OpenAI, OpenRouter, Anthropic, DeepSeek, and both MiniMax sites.
 
-A host match pattern may cover every port for a scheme and hostname. The extension separately binds credentials and requests to the exact configured canonical origin, including its port. Chromium-based browsers document the required and optional access distinction in [Declare permissions](https://developer.chrome.com/docs/extensions/develop/concepts/declare-permissions); Firefox exposes the same distinction through its optional-permissions API.
+If a custom service uses a host the browser already allows, such as a built-in service’s host, you need no additional host permission. For other hosts, Options requests optional access only when you select **Allow access**. If you decline, Cubby sends no requests to that host.
+
+A host permission may cover every port for a scheme and hostname. Cubby binds your API key and data-sharing consent to the selected provider and exact origin (scheme, hostname, and port). Requests go only to that origin.
+
+Chromium-based browsers document required and optional access in [Declare permissions](https://developer.chrome.com/docs/extensions/develop/concepts/declare-permissions). Firefox exposes the same distinction through its optional-permissions API.
 
 ## Diagnostics boundary
 

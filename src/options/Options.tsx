@@ -4,6 +4,7 @@ import {
   Moon,
   Star,
   Heart,
+  Link2,
   Check,
   AlertTriangle,
   ExternalLink,
@@ -106,6 +107,7 @@ export function Options() {
   const [username, setUsername] = useState<string | null>(null);
   const [hasUsableToken, setHasUsableToken] = useState(false);
   const [gistId, setGistId] = useState<string | null>(null);
+  const [gistPullRequired, setGistPullRequired] = useState(false);
   const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [agentSettingsSnapshot, setAgentSettingsSnapshot] =
     useState<OptionsAgentSettingsSnapshot>(DEFAULT_OPTIONS_AGENT_SETTINGS_SNAPSHOT);
@@ -142,6 +144,7 @@ export function Options() {
     setHasUsableToken(hasToken);
     // The main Classic PAT is the only GitHub credential.
     setGistId(c.gistId);
+    setGistPullRequired(!!c.gistPendingPullId);
     setTheme(c.theme);
     setAgentSettingsSnapshot({ providerConfig: c.agentProvider });
     setRadarWindowDays(c.radarWindowDays);
@@ -319,6 +322,7 @@ export function Options() {
       const visibleConfigUnchanged =
         oldCfg?.username === newCfg?.username &&
         oldCfg?.gistId === newCfg?.gistId &&
+        oldCfg?.gistPendingPullId === newCfg?.gistPendingPullId &&
         oldCfg?.theme === newCfg?.theme &&
         oldCfg?.locale === newCfg?.locale &&
         oldCfg?.tokenEncrypted === newCfg?.tokenEncrypted &&
@@ -561,16 +565,26 @@ export function Options() {
       {/* 3. Gist */}
       <section>
         <h2 className="text-base font-medium">{m.options.gistHeading}</h2>
-        <p className="gsm-status-note mt-1 text-muted-foreground">
+        <p className="gsm-status-note mt-1 text-muted-foreground" role="status">
           {gistId ? (
             <>
-              {m.options.gistBoundPrefix} <code>{gistId}</code>.{" "}
-              {m.options.gistBoundSuffix}
+              {m.options.gistBoundPrefix} <code className="break-all">{gistId}</code>
+              <span className="mt-1 block">
+                {gistPullRequired ? m.errors.gistPullRequired : m.options.gistBoundSuffix}
+              </span>
             </>
           ) : (
             <>{m.options.gistEmpty}</>
           )}
         </p>
+        {!gistId && hasUsableToken && username && (
+          <GistBindingForm
+            key={username}
+            accountLogin={username}
+            disabled={tokenBusy || syncing}
+            onBound={refresh}
+          />
+        )}
         {gistUrl && (
           <a
             className="mt-2 inline-flex items-center gap-1 text-sm text-primary hover:underline"
@@ -731,6 +745,71 @@ export function Options() {
   );
 }
 
+
+function GistBindingForm({
+  accountLogin,
+  disabled,
+  onBound,
+}: {
+  accountLogin: string;
+  disabled: boolean;
+  onBound: () => Promise<void>;
+}) {
+  const { m } = useI18n();
+  const [draft, setDraft] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const gistId = draft.trim();
+
+  const bind = async () => {
+    if (!gistId || busy || disabled) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await bgCall("gistBind", { gistId, accountLogin });
+      await onBound();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : m.errors.gistBindFailed);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form
+      className="mt-3 grid gap-1.5"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void bind();
+      }}
+    >
+      <label htmlFor="sync-gist-id" className="text-sm font-medium">
+        {m.options.gistIdLabel}
+      </label>
+      <div className="flex flex-wrap gap-2">
+        <Input
+          id="sync-gist-id"
+          autoComplete="off"
+          spellCheck={false}
+          aria-describedby="sync-gist-hint"
+          className="min-w-0 flex-[1_1_16rem] font-mono"
+          value={draft}
+          disabled={busy || disabled}
+          onChange={(event) => {
+            setDraft(event.currentTarget.value);
+            setError(null);
+          }}
+        />
+        <Button type="submit" variant="outline" disabled={busy || disabled || !gistId}>
+          {busy ? <Spinner data-icon /> : <Link2 data-icon aria-hidden="true" />}
+          {m.options.gistBind}
+        </Button>
+      </div>
+      <p id="sync-gist-hint" className="gsm-body-note">{m.options.gistIdHint}</p>
+      {error && <StatusNotice message={{ kind: "err", text: error }} />}
+    </form>
+  );
+}
 
 function NumericPrefField({
   id,

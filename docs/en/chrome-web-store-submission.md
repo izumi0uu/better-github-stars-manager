@@ -11,7 +11,7 @@ This reference collects Store listing copy, manifest-derived permission justific
 Keep these evidence states separate:
 
 1. **Controlled source**: source review and controlled Provider fixtures can prove local contracts
-2. **Strict adapters**: focused tests can prove OpenAI Responses, OpenAI-compatible and OpenRouter streaming, Anthropic Messages, registry, and error contracts
+2. **Adapter tests** cover OpenAI Responses, Anthropic Messages, streaming with OpenRouter, DeepSeek, MiniMax, and compatible services, provider registration, and error handling
 3. **Live credentials**: dedicated GitHub and AI-service credentials require a separate manual check
 4. **Clean local package**: a clean ZIP and release evidence can prove local package structure and checksums
 5. **Dashboard and publication**: upload, dashboard values, review, approval, publication, and installed-store behavior require direct external evidence
@@ -52,7 +52,7 @@ Use it to:
 - filter by language, tags, and untagged status
 - sync only your annotation layer through your own secret GitHub Gist
 - view GitHub Notifications for currently starred repositories through the optional Watch Inbox, with a separate informational count for watched repositories
-- use your own OpenAI, OpenRouter, Anthropic, or compatible AI service with Cubby
+- use your own OpenAI, OpenRouter, Anthropic, DeepSeek, MiniMax, or compatible AI service with Cubby
 
 Ordinary Cubby prompts can authorize bounded tag changes. Every write remains limited by current-turn local evidence, operation limits, and the current write policy.
 
@@ -128,11 +128,21 @@ Allows a user who configures OpenRouter to test the connection and run Cubby dir
 
 Allows a user who configures Anthropic to test the connection and run Cubby directly against Anthropic.
 
+### `https://api.deepseek.com/*`
+
+This required host permission lets users who select DeepSeek test the connection and run Cubby directly against DeepSeek.
+
+### `https://api.minimax.cn/*` and `https://api.minimax.io/*`
+
+These required permissions cover MiniMax (China) and MiniMax (Global), respectively. Cubby sends connection tests, task requests, and the API key only to the selected site.
+
 ### Optional custom AI-service hosts
 
-The manifest declares `https://*/*`, `http://localhost/*`, and `http://127.0.0.1/*` as optional host permissions because a custom compatible origin is not known at install time. The broad HTTPS pattern lets the extension connect to an arbitrary HTTPS-compatible service configured by the user. Options requests access only after an explicit **Allow access** action.
+The manifest declares `https://*/*`, `http://localhost/*`, and `http://127.0.0.1/*` as optional host permissions because a custom compatible origin is not known at install time. The broad HTTPS pattern lets the extension connect to an arbitrary HTTPS-compatible service configured by the user.
 
-Chrome's permission pattern may cover every port for a scheme and hostname. The extension separately binds the credential and request to the exact canonical origin, including its port. Denied optional access makes no Provider request.
+A custom service on an already authorized host, such as a built-in service’s host, needs no additional browser host permission. For other hosts, Options requests access only when the user selects **Allow access**. If the user declines, Cubby sends no requests to that host.
+
+Chrome's permission pattern may cover every port for a scheme and hostname. The API key and data-sharing consent remain bound to the selected provider and exact origin (scheme, hostname, and port). Cubby sends requests only to that origin.
 
 Google explains required and optional host access in [Declare permissions](https://developer.chrome.com/docs/extensions/develop/concepts/declare-permissions). The Dashboard justification must explicitly explain the `https://*/*` scope, and the final ZIP manifest must match these documented patterns.
 
@@ -159,7 +169,7 @@ Use this source-backed mapping while completing the dashboard. The dashboard ans
 - Origin-conversation deletion removes its transcript, attempt, recovery, and conversation-artifact rows but retains the latest terminal Organize result until Dismiss, replacement, or uninstall
 - Task data can include the prompt, scoped public metadata, bounded public snippets and paths, in-scope private notes, visible bounded tags, and protocol observations. Trusted instructions limit code and note tools to requests that call for those data.
 - The runtime enforces scope, tool authorization, and result bounds, but it does not semantically classify the prompt. Credentials, the GitHub token, and unrelated stars remain outside model-visible task data.
-- OpenAI, OpenRouter, and custom OpenAI-compatible keys use `Authorization: Bearer`; Anthropic uses `x-api-key`
+- OpenAI, OpenRouter, DeepSeek, MiniMax, and custom OpenAI-compatible services use the `Authorization: Bearer` header. Anthropic uses the `x-api-key` header.
 - Provider keys go only to the exact bound origin as authentication headers, not as prompt, tool, artifact, or log content
 - Release diagnostics exclude committed history, attempts, recoveries, raw Provider requests and responses, keys, and authentication headers
 - Unpacked development raw capture is separately warned page-memory behavior and is excluded from release builds and release evidence
@@ -197,8 +207,8 @@ Use these reviewer steps after private credentials are available:
 8. Open **Following Radar** and confirm it loads when `read:user` is present; remove that capability only in a separate negative test if needed.
 9. Use **Push** and **Pull** to verify the dedicated secret Gist sync path.
 10. In Options, select the AI service and confirm the collapsed notice shows the selected service and exact origin.
-11. Enter the model and dedicated AI-service key from Dashboard Test Instructions, then run **Test connection**.
-12. For a custom compatible origin, use **Allow access** and verify that denying access sends no request.
+11. Accept data sharing for that service and origin, enter the model and dedicated AI-service key from Dashboard Test Instructions, then run **Test connection**.
+12. Configure a custom service on an already authorized built-in host and confirm there is no new host permission prompt. Switch to a host the browser has yet to authorize, select **Allow access**, and decline. Confirm Cubby sends no requests to that host.
 13. Ask Cubby for one ordinary bounded tag change and confirm only the prompt-authorized, locally evidenced change is applied.
 14. Reload after a committed turn and confirm the conversation remains available. Exercise **Retry** only after a visible retryable failure.
 15. Clear the re-fetchable tool cache in Options and confirm final answers and conversation history remain.

@@ -325,6 +325,27 @@ describe('Cubby messaging', () => {
     },
   );
 
+  it('delivers and acknowledges a failed session commit after the model finishes', async () => {
+    const runtime = createRuntimePort();
+    vi.stubGlobal('chrome', { runtime: { connect: vi.fn(() => runtime.port) } });
+    const identity = { turnAttemptId: 'attempt-commit', sessionId: 'session-commit', baseRevision: 0 };
+    const onError = vi.fn();
+    const turn = startBgsmAgentTurn({ ...identity, prompt: 'Summarize', history: [] }, { onError });
+    await runtime.deliver({ type: 'bgsmAgentTurnHello', executionEpochId: 'worker-epoch-1' });
+    await runtime.deliver({
+      type: 'bgsmAgentTurnEvent',
+      sequence: 0,
+      event: { ...identity, type: 'agent_done', reason: 'final_answer' },
+    });
+    const error = { ...identity, message: 'Session full', code: 'agent_session_quota_exceeded' };
+    await runtime.deliver({ type: 'bgsmAgentTurnError', sequence: 1, error });
+    expect(onError).toHaveBeenCalledWith(error);
+    turn.acknowledge({ disposition: 'no_transition', appliedRevision: null });
+    expect(runtime.port.postMessage).toHaveBeenCalledWith(expect.objectContaining({
+      ...identity, type: 'ackBgsmAgentTurnResult', disposition: 'no_transition',
+    }));
+  });
+
   it('fails closed for unknown Agent error codes', async () => {
     const runtime = createRuntimePort();
     vi.stubGlobal('chrome', { runtime: { connect: vi.fn(() => runtime.port) } });

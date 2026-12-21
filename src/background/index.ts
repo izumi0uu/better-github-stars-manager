@@ -39,9 +39,11 @@ import { invalidateLibrarySnapshot, subscribeLibraryChanges } from '@/storage/li
 import { broadcastManagerMessage } from './manager-event-transport';
 import { createStarsSyncUsecase } from './stars-sync-usecase';
 import { createGistSyncUsecase } from './gist-sync-usecase';
+import { gistTagStore } from '@/sync/gist-tag-store';
 import {
   AGENT_DATA_DISCLOSURE_REQUIRED,
   AGENT_PERSONAL_COMMUNICATIONS_PERMISSION_REQUIRED,
+  GIST_BIND_FAILED,
   translateError,
 } from "@/api/errors";
 import {
@@ -628,7 +630,7 @@ function recordProviderProbeFailure(
 }
 
 
-async function handle(req: Req): Promise<Res> {
+async function handle(req: Req, sender: chrome.runtime.MessageSender): Promise<Res> {
   const agentSessionRequest = parseBgsmAgentSessionRequest(req);
   try {
     if (agentSessionRequest) {
@@ -675,6 +677,17 @@ async function handle(req: Req): Promise<Res> {
         }, { kind: "progress" });
         return success(req.type, t);
       }
+      case "gistBind":
+        if (sender.id !== chrome.runtime.id ||
+            sender.url?.split(/[?#]/, 1)[0] !== chrome.runtime.getURL("src/options/index.html")) {
+          throw new Error(GIST_BIND_FAILED);
+        }
+        return success(req.type, await run(async () => {
+          const m = await getLocaleMessages();
+          const result = await gistTagStore.bind(req.gistId, req.accountLogin);
+          setIdleMessage(m.background.gistBindDone);
+          return result;
+        }));
       case "gistPush":
         return success(req.type, await gistSync.push());
       case "gistPull":
@@ -1222,8 +1235,8 @@ const bgsmAgentRuntime = createBgsmAgentRuntime({
     : undefined,
   notifySessionDeleted: organizeJobHost.publishAgentSessionDeleted,
 });
-chrome.runtime.onMessage.addListener((req: Req, _sender, sendResponse) => {
-  handle(req).then(sendResponse);
+chrome.runtime.onMessage.addListener((req: Req, sender, sendResponse) => {
+  handle(req, sender).then(sendResponse);
   return true; // async response
 });
 

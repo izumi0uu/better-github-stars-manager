@@ -19,7 +19,10 @@ import { resolvePackagedServiceWorker } from './extension-runtime-targets.mjs';
 const EXPECTED_PERMISSIONS = Object.freeze(['alarms', 'storage']);
 const EXPECTED_HOST_PERMISSIONS = Object.freeze([
   'https://api.anthropic.com/*',
+  'https://api.deepseek.com/*',
   'https://api.github.com/*',
+  'https://api.minimax.cn/*',
+  'https://api.minimax.io/*',
   'https://api.openai.com/*',
   'https://github.com/*',
   'https://openrouter.ai/*',
