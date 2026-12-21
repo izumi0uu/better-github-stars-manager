@@ -281,6 +281,9 @@ export type AgentProviderId =
   | 'openai'
   | 'openrouter'
   | 'anthropic'
+  | 'deepseek'
+  | 'minimax-cn'
+  | 'minimax'
   | 'custom-openai-compatible';
 
 export type AgentCustomProviderProtocol = 'chat-completions' | 'responses';

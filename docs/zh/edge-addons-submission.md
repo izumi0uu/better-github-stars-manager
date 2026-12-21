@@ -24,7 +24,7 @@ Edge 目标保留完整的 Chrome 等价产品：
 - Watch Inbox 和 Following Radar；
 - 确定性的 Auto Tags；
 - 通过你自己的 Secret GitHub Gist 进行 Gist Push 和 Gist Pull，并与 Chrome 一样执行已验证的创建/删除探测；
-- Cubby 本地优先 AI 助手，支持内建 OpenAI、OpenRouter、Anthropic Provider 和用户配置的自定义兼容 Provider；
+- Cubby 本地优先 AI 助手，内置 OpenAI、OpenRouter、Anthropic、DeepSeek 和 MiniMax，支持自定义兼容服务。
 - 支持 Provider 的全库 Organize，包含 Review 和 Apply；
 - popup 和 Options 页面；
 - 对 GitHub 页面与 API 的直接访问。
@@ -65,7 +65,7 @@ Microsoft Edge 版本可以：
 - 按语言、标签和未打标签状态筛选；
 - 通过你自己的 Secret GitHub Gist 只同步批注层；
 - 通过可选的 Watch Inbox 查看当前已 Star 仓库的 GitHub 通知，并单独查看已 Watch 仓库的参考计数；
-- 使用你自己的 OpenAI、OpenRouter、Anthropic 或兼容 AI 服务运行 Cubby。
+- 使用你自己的 OpenAI、OpenRouter、Anthropic、DeepSeek、MiniMax 或兼容 AI 服务运行 Cubby。
 
 普通 Cubby 提示词可以授权有界的标签修改。每次写入仍受本轮本地证据、操作限制和当前写策略约束。
 
@@ -122,7 +122,7 @@ ZIP 根目录必须直接包含 `manifest.json`。schema version 4 临时证据�
 - `manifest_version: 3`；
 - 模块化 `background.service_worker`；
 - `permissions` 中只能有 `storage` 和 `alarms`；
-- 必需 `host_permissions`：`https://github.com/*`、`https://api.github.com/*`、`https://api.openai.com/*`、`https://openrouter.ai/*`、`https://api.anthropic.com/*`；
+- 必需的 `host_permissions` 包括 `https://github.com/*`、`https://api.github.com/*`、`https://api.openai.com/*`、`https://openrouter.ai/*`、`https://api.anthropic.com/*`、`https://api.deepseek.com/*`、`https://api.minimax.cn/*`、`https://api.minimax.io/*`。
 - `optional_host_permissions`：`https://*/*`、`http://localhost/*`、`http://127.0.0.1/*`；
 - ZIP 内可解析的 popup、Options、content script、图标和 web accessible resource 路径；
 - 不包含 `update_url` 和远程可执行代码。
@@ -191,7 +191,7 @@ EDGE_EXECUTABLE="/Microsoft Edge/的完整路径" pnpm test:smoke:edge
 - `alarms`：让持久化的全库 Organize 分析和已批准的 Apply 操作跨越 MV3 service worker 挂起继续调度恢复工作。
 - `https://github.com/*`：在 GitHub 页面挂载 Stars 管理器和仓库标签 chip。
 - `https://api.github.com/*`：验证 Classic PAT，并提供 Stars、Watch、Notifications、Following、有界公开代码搜索和 Gist 同步路径。
-- `https://api.openai.com/*`、`https://openrouter.ai/*`、`https://api.anthropic.com/*`：允许配置了对应 Provider 的用户测试连接，并让 Cubby 直接连接该服务运行。
+- `https://api.openai.com/*`、`https://openrouter.ai/*`、`https://api.anthropic.com/*`、`https://api.deepseek.com/*`、`https://api.minimax.cn/*`、`https://api.minimax.io/*` 允许用户测试连接，并让 Cubby 直接调用所选服务。
 - 可选的自定义 AI 服务主机（`https://*/*`、`http://localhost/*`、`http://127.0.0.1/*`）：连接安装时未知的自定义兼容地址。Options 只有在用户明确点击 **Allow access** 后才会请求访问，凭据和请求都绑定到精确配置的规范化地址（包括端口）。拒绝可选访问后，扩展不会发起 Provider 请求。
 
 ### 远程代码

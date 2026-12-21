@@ -186,7 +186,8 @@ Reviewer source archive 不得包含 Git 元数据、依赖目录、构建输出
 - `storage` 和 `alarms`
 - `https://github.com/*`
 - `https://api.github.com/*`
-- 内建 OpenAI、OpenRouter 和 Anthropic 主机
+- OpenAI、OpenRouter、Anthropic 和 DeepSeek（`https://api.deepseek.com/*`）的必需主机权限
+- MiniMax（中国站）需要 `https://api.minimax.cn/*`，MiniMax（国际站）需要 `https://api.minimax.io/*`
 - 用户配置兼容 Provider 所需的可选 `https://*/*` 和 loopback 主机
 
 逐项检查权限：

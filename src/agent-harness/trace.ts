@@ -1,3 +1,4 @@
+import type { AgentProviderId } from '@/types';
 import {
   AgentProviderError,
   type ModelProvider,
@@ -8,7 +9,7 @@ import type { ModelStreamEvent } from './provider-stream';
 import { utf8ByteLength } from './results';
 import type { AgentLivenessWatchdogEvent } from './liveness';
 
-export type AgentTraceProviderClass = 'openai' | 'openrouter' | 'anthropic' | 'custom';
+export type AgentTraceProviderClass = Exclude<AgentProviderId, 'custom-openai-compatible'> | 'custom';
 
 export type AgentTraceProviderProtocol =
   | 'chat_completions'
@@ -174,7 +175,7 @@ export function traceAgentProviderStreamEvent(
   requestStartedAt: number,
   now: () => number,
 ): void {
-  if (!trace || event.type === 'error') return;
+  if (!trace || event.type === 'error' || event.type === 'reasoning_progress') return;
   if (event.type === 'response_start') {
     emitAgentExecutionTrace(trace, {
       kind: 'provider_response_started',
@@ -207,7 +208,7 @@ export function traceAgentProviderError(
 }
 
 function streamTraceItem(
-  event: Exclude<ModelStreamEvent, { type: 'response_start' | 'error' }>,
+  event: Exclude<ModelStreamEvent, { type: 'response_start' | 'error' | 'reasoning_progress' }>,
 ): Pick<
   Extract<AgentExecutionTraceEvent, { kind: 'provider_stream_item' }>,
   'streamClass' | 'utf8Bytes'

@@ -10,6 +10,9 @@ export const EDGE_REQUIRED_HOST_PERMISSIONS = Object.freeze([
   'https://api.github.com/*',
   'https://api.openai.com/*',
   'https://api.anthropic.com/*',
+  'https://api.deepseek.com/*',
+  'https://api.minimax.cn/*',
+  'https://api.minimax.io/*',
   'https://github.com/*',
   'https://openrouter.ai/*',
 ]);

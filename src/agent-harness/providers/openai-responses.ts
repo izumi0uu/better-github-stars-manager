@@ -8,6 +8,7 @@ import {
   AGENT_PROVIDER_TIMEOUT,
 } from '@/api/errors';
 import type { ModelMessage } from '../messages';
+import { DEEPSEEK_API_ORIGIN } from '../models';
 import { assertAgentProviderExactOrigin } from '../provider-access';
 import {
   AGENT_PROVIDER_DEADLINE_MS,
@@ -113,6 +114,7 @@ type FunctionOutputState = OutputStateBase & {
 
 type ReasoningOutputState = OutputStateBase & {
   kind: 'reasoning';
+  parts: Map<number, 'open' | 'closed'>;
 };
 
 type OutputState = MessageOutputState | FunctionOutputState | ReasoningOutputState;
@@ -195,13 +197,17 @@ function serializeResponsesRequest(
   let requestBody: string;
   try {
     const tools = input.tools.length > 0 ? input.tools.map(toResponsesTool) : undefined;
+    const toolChoice = input.toolChoice === undefined
+      ? undefined
+      : serializeToolChoice(input.toolChoice, input.tools);
     requestBody = stringifyProviderJson({
       model: config.model,
       input: responseInput,
       ...(tools ? { tools } : {}),
-      ...(input.toolChoice === undefined
-        ? {}
-        : { tool_choice: serializeToolChoice(input.toolChoice, input.tools) }),
+      // Keep DeepSeek's default thinking mode and validate the selected tool locally.
+      tool_choice: toolChoice !== undefined && config.expectedOrigin === DEEPSEEK_API_ORIGIN
+        ? 'auto'
+        : toolChoice,
       max_output_tokens: input.maxOutputTokens,
       stream: true,
       store: false,
@@ -275,7 +281,7 @@ async function executePreparedResponsesRequest(
 
     try {
       const result = await aggregateModelStream(
-        openAIResponsesStreamEvents(response.body, deadline.signal),
+        openAIResponsesStreamEvents(response.body, deadline.signal, config.expectedOrigin),
         prepared.observer,
       );
       throwIfAborted(deadline);
@@ -293,6 +299,7 @@ async function executePreparedResponsesRequest(
 async function* openAIResponsesStreamEvents(
   body: ReadableStream<Uint8Array>,
   signal: AbortSignal,
+  origin: string,
 ): AsyncGenerator<ModelStreamEvent> {
   const itemsById = new Map<string, OutputState>();
   const itemsByIndex = new Map<number, OutputState>();
@@ -379,7 +386,7 @@ async function* openAIResponsesStreamEvents(
             };
           }
         } else if (item.type === 'reasoning') {
-          state = { kind: 'reasoning', id, outputIndex, closed: false };
+          state = { kind: 'reasoning', id, outputIndex, closed: false, parts: new Map() };
         } else {
           throw protocolError('Responses stream added an unsupported output item type.');
         }
@@ -390,6 +397,10 @@ async function* openAIResponsesStreamEvents(
       case 'response.content_part.added': {
         requireStarted(started);
         const state = requireOutputState(event, itemsById, itemsByIndex);
+        if (state.kind === 'reasoning') {
+          trackReasoningPart(state, event);
+          break;
+        }
         if (state.kind !== 'message' || state.closed) {
           throw protocolError('Responses stream added content to a non-message item.');
         }
@@ -447,6 +458,10 @@ async function* openAIResponsesStreamEvents(
       }
       case 'response.content_part.done': {
         const state = requireOutputState(event, itemsById, itemsByIndex);
+        if (state.kind === 'reasoning') {
+          trackReasoningPart(state, event);
+          break;
+        }
         if (state.kind !== 'message' || state.closed) {
           throw protocolError('Responses stream completed content for a non-message item.');
         }
@@ -499,8 +514,8 @@ async function* openAIResponsesStreamEvents(
         } else if (state.kind === 'function_call') {
           validateCompletedFunctionItem(state, item);
           yield { type: 'tool_call_end', index: state.toolIndex };
-        } else if (item.type !== 'reasoning') {
-          throw protocolError('Responses stream changed a reasoning item type.');
+        } else if (item.type !== 'reasoning' || [...state.parts.values()].includes('open')) {
+          throw protocolError('Responses stream completed a malformed reasoning item.');
         }
         state.closed = true;
         break;
@@ -512,6 +527,12 @@ async function* openAIResponsesStreamEvents(
       case 'response.reasoning_text.delta':
       case 'response.reasoning_text.done': {
         requireStarted(started);
+        if (
+          origin === DEEPSEEK_API_ORIGIN && event.type === 'response.reasoning_text.delta'
+          && typeof event.delta === 'string' && event.delta.length > 0
+        ) {
+          yield { type: 'reasoning_progress' };
+        }
         break;
       }
       case 'response.completed': {
@@ -676,6 +697,20 @@ function requireOutputStateForDone(
     throw protocolError('Responses stream completed an unknown or closed output item.');
   }
   return byItemId;
+}
+
+// Track part boundaries without buffering hidden text or emitting it to observers.
+function trackReasoningPart(state: ReasoningOutputState, event: Record<string, unknown>): void {
+  const part = requireRecord(event.part, 'reasoning content part');
+  const index = requireIndex(event.content_index, 'content index');
+  const opening = event.type === 'response.content_part.added';
+  if (
+    state.closed || part.type !== 'reasoning_text' || typeof part.text !== 'string'
+    || state.parts.get(index) !== (opening ? undefined : 'open')
+  ) {
+    throw protocolError('Responses stream emitted a malformed reasoning content part.');
+  }
+  state.parts.set(index, opening ? 'open' : 'closed');
 }
 
 function requireMessagePart(

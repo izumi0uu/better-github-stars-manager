@@ -186,7 +186,8 @@ Review the exact packaged manifest against the approved Opera target. The shared
 - `storage` and `alarms`
 - `https://github.com/*`
 - `https://api.github.com/*`
-- built-in OpenAI, OpenRouter, and Anthropic hosts
+- required hosts for OpenAI, OpenRouter, Anthropic, and DeepSeek (`https://api.deepseek.com/*`)
+- `https://api.minimax.cn/*` for MiniMax (China) and `https://api.minimax.io/*` for MiniMax (Global), both required
 - optional `https://*/*` and loopback hosts for user-configured compatible Providers
 
 For every permission:

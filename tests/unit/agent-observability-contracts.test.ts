@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { agentTraceProviderIdentity } from '@/background/agent-trace-identity';
+import { createAgentDiagnosticReport } from '@/dev-agent/diagnostic-report';
 import {
   buildDevTraceEvent,
   DEV_TRACE_SCHEMA_VERSION,
   parseTraceArtifactJson,
+  validateDevTraceEvent,
   validateTraceArtifact,
   type DevTraceEvent,
   type TraceArtifact,
@@ -77,6 +80,32 @@ function artifact(events: readonly DevTraceEvent[] = [event()]): TraceArtifact {
 }
 
 describe('Agent observability contracts', () => {
+  it.each(['deepseek', 'minimax-cn', 'minimax'] as const)(
+    'preserves the %s provider class without accepting an endpoint as an identity',
+    (providerId) => {
+      const identity = agentTraceProviderIdentity({
+        providerId,
+        endpoint: { profile: { protocol: 'chat-completions' } },
+      }, 'revision');
+      const request = buildDevTraceEvent(event(), {
+        kind: 'provider_request_prepared',
+        data: {
+          ...identity,
+          requestId: 'provider-request-1', requestKind: 'turn', providerStep: 0, requestAttempt: 1,
+          requestBytes: 512, historyBytes: 32, estimatedInputTokens: 128, maxOutputTokens: 1024,
+        },
+      });
+      const report = createAgentDiagnosticReport(validateTraceArtifact(artifact([request])));
+      expect(report.providerRequests[0]).toMatchObject({
+        providerClass: providerId,
+        protocol: 'chat_completions',
+      });
+      expect(() => validateDevTraceEvent({
+        ...request, data: { ...request.data, providerClass: 'https://relay.example.com' },
+      })).toThrow('providerClass is invalid');
+    },
+  );
+
   it('accepts organize analysis as a Provider request kind', () => {
     const organize = event();
     const artifactValue = artifact([{

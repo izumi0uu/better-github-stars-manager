@@ -65,7 +65,7 @@ export type AgentDiagnosticProviderRequest = Readonly<{
   providerStep: number | null;
   requestAttempt: number;
   state: 'preflight' | 'prepared' | 'streaming' | 'completed' | 'error' | 'incomplete';
-  providerClass: 'openai' | 'openrouter' | 'anthropic' | 'custom' | null;
+  providerClass: DevTraceEventDataByKind['provider_request_prepared']['providerClass'] | null;
   protocol: 'chat_completions' | 'responses' | 'anthropic_messages' | null;
   modelCapabilityRevision: string | null;
   preparedAt: number | null;

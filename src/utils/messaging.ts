@@ -1297,7 +1297,9 @@ export function startBgsmAgentTurn(
         if (message.type !== 'bgsmAgentTurnEvent') await acceptTerminalReplay(message);
         return;
       }
-      if (sawAgentDone && message.type !== 'bgsmAgentTurnResult') {
+      // The model can finish before the background commits the turn. A failed
+      // commit still delivers a terminal error that the page must acknowledge.
+      if (sawAgentDone && message.type === 'bgsmAgentTurnEvent') {
         finishWithError({
           turnAttemptId: input.turnAttemptId,
           sessionId: input.sessionId,

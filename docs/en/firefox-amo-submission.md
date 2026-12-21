@@ -50,7 +50,7 @@ Use it to:
 - filter by language, tags, and untagged status
 - sync only your annotation layer through your own secret GitHub Gist
 - view GitHub Notifications for currently starred repositories through the optional Watch Inbox, with a separate informational count for watched repositories
-- use your own OpenAI, OpenRouter, Anthropic, or compatible AI service with Cubby
+- use your own OpenAI, OpenRouter, Anthropic, DeepSeek, MiniMax, or compatible AI service with Cubby
 
 Ordinary Cubby prompts can authorize bounded tag changes. Every write remains limited by current-turn local evidence, operation limits, and the current write policy.
 
@@ -71,7 +71,7 @@ The Firefox production output is derived from the exact current Chrome productio
 - `browser_specific_settings.gecko.id`: `{5aeb7340-40e6-428d-9566-f3cacbe06352}` — permanent add-on ID; never change it and never reuse it for a different add-on
 - `browser_specific_settings.gecko.strict_min_version`: `140.0`
 - required permissions: `storage`, `alarms`
-- required host permissions: `https://github.com/*`, `https://api.github.com/*`, `https://api.openai.com/*`, `https://openrouter.ai/*`, `https://api.anthropic.com/*`
+- required host permissions for `https://github.com/*`, `https://api.github.com/*`, `https://api.openai.com/*`, `https://openrouter.ai/*`, `https://api.anthropic.com/*`, `https://api.deepseek.com/*`, `https://api.minimax.cn/*`, `https://api.minimax.io/*`
 - optional host permissions: `https://*/*`, `http://localhost/*`, `http://127.0.0.1/*`
 - required data-collection permissions: `authenticationInfo`, `websiteActivity`, `websiteContent`
 - optional data-collection permission: `personalCommunications`
@@ -211,9 +211,13 @@ Mounts the manager on GitHub stars and repository pages. Manifest match patterns
 
 Authenticates the provided token, fetches starred and watched repositories, fetches Notifications only after Watch Inbox is enabled, performs requested bounded public-code search, and syncs annotations through the user's own secret Gist.
 
-### `https://api.openai.com/*`, `https://openrouter.ai/*`, `https://api.anthropic.com/*`
+### `https://api.openai.com/*`, `https://openrouter.ai/*`, `https://api.anthropic.com/*`, `https://api.deepseek.com/*`
 
-Allow a user who configures OpenAI, OpenRouter, or Anthropic to test the connection and run Cubby directly against that service.
+Allow a user who configures OpenAI, OpenRouter, Anthropic, or DeepSeek to test the connection and run Cubby directly against that service.
+
+### `https://api.minimax.cn/*` and `https://api.minimax.io/*`
+
+These required permissions cover MiniMax (China) and MiniMax (Global), respectively. Cubby sends connection tests, task requests, and the API key only to the selected site.
 
 ### Optional custom AI-service hosts
 

@@ -85,9 +85,12 @@ Edge 构建只请求上面列出的 scopes。不使用对应可选功能时，�
 
 - `https://github.com/*`；
 - `https://api.github.com/*`；
-- 选择 OpenAI 时的 `https://api.openai.com/*`；
-- 选择 OpenRouter 时的 `https://openrouter.ai/*`；
-- 选择 Anthropic 时的 `https://api.anthropic.com/*`；
+- 选择 OpenAI 时连接 `https://api.openai.com/*`。
+- 选择 OpenRouter 时连接 `https://openrouter.ai/*`。
+- 选择 Anthropic 时连接 `https://api.anthropic.com/*`。
+- 选择 DeepSeek 时连接 `https://api.deepseek.com/*`。
+- 选择 MiniMax（中国站）时连接 `https://api.minimax.cn/*`。
+- 选择 MiniMax（国际站）时连接 `https://api.minimax.io/*`。
 - 你输入并明确允许的自定义 OpenAI 兼容 HTTPS 地址，或 HTTP loopback 地址。
 
 GitHub 和 Provider 请求从 Microsoft Edge 直接发送到这些服务，不经过开发者代理。分析 SDK、广告网络、跟踪服务、开发者代理和开发者服务器都不会收到扩展数据。
@@ -105,7 +108,9 @@ Options 会显示一个折叠的信息摘要，其中写明选定的 Provider �
 - 当前可见且有界的标签分类；
 - 协议观察结果，包括工具定义、有界工具结果、交互选择和应用生成的摘要。
 
-Cubby 不会把凭据、你的 GitHub Token 或当前范围之外的无关 Star 作为模型可见的任务数据发送。选定的 AI 服务 Key 只会作为认证 Header 发送到绑定的服务地址（OpenAI、OpenRouter 和自定义 OpenAI 兼容服务使用 `Authorization: Bearer`；Anthropic 使用 `x-api-key`）。Key 不会放入提示词、工具载荷或日志，GitHub Token 永远不会发送给 AI 服务。
+通过 Chat Completions 调用 DeepSeek 或 MiniMax 时，Cubby 会在内存中暂存模型的思考内容，并在同一轮对话中随工具结果一起发回原服务。思考内容不会写入对话历史或日志。
+
+Cubby 不会把凭据、你的 GitHub Token 或当前范围之外的无关 Star 作为模型可见的任务数据发送。选定的 AI 服务 Key 只会作为认证 Header 发送到绑定的服务地址。OpenAI、OpenRouter、DeepSeek、MiniMax 和自定义 OpenAI 兼容服务使用 `Authorization: Bearer` 请求头。Anthropic 使用 `x-api-key` 请求头。Key 不会放入提示词、工具载荷或日志，GitHub Token 永远不会发送给 AI 服务。
 
 GitHub 只会收到请求功能所需的数据：GitHub REST API 会收到账号查询、Star 获取、启用 Watch Inbox 后的已 Watch 仓库范围和 Notifications、可选的公开代码索引搜索，以及 Gist 同步请求；GitHub Gists API 只有在你使用可选的 **Push** 或 **Pull** 同步时才会收到批注数据。Provider 端的数据保留和删除由你选择的账号和服务条款决定。
 
@@ -117,7 +122,7 @@ Edge 安装包使用：
 - `alarms`：让持久化的全库 Organize 分析和已批准的 Apply 操作跨越 MV3 service worker 挂起继续调度恢复工作；
 - `https://github.com/*`：在 GitHub 页面挂载产品界面；
 - `https://api.github.com/*`：提供需要认证的 GitHub 功能；
-- `https://api.openai.com/*`、`https://openrouter.ai/*`、`https://api.anthropic.com/*`：用于用户配置的内建 Provider；
+- `https://api.openai.com/*`、`https://openrouter.ai/*`、`https://api.anthropic.com/*`、`https://api.deepseek.com/*`、`https://api.minimax.cn/*`、`https://api.minimax.io/*` 是内置 AI 服务的必需主机权限。
 - `https://*/*`、`http://localhost/*`、`http://127.0.0.1/*`：作为可选主机权限，用于用户配置的自定义兼容地址；Options 只有在用户明确点击 **Allow access** 后才会请求访问，凭据和请求都绑定到精确的规范化服务地址（包括端口）。
 
 拒绝可选访问后，扩展不会发起 Provider 请求。

@@ -110,9 +110,12 @@ Cubby 在本地 IndexedDB 中最多保留一条最近完成或取消的 Organize
 
 - `https://github.com/*`；
 - `https://api.github.com/*`；
-- 选择 OpenAI 时的 `https://api.openai.com/*`；
-- `https://openrouter.ai/*`；
-- `https://api.anthropic.com/*`；
+- 选择 OpenAI 时连接 `https://api.openai.com/*`。
+- 选择 OpenRouter 时连接 `https://openrouter.ai/*`。
+- 选择 Anthropic 时连接 `https://api.anthropic.com/*`。
+- 选择 DeepSeek 时连接 `https://api.deepseek.com/*`。
+- 选择 MiniMax（中国站）时连接 `https://api.minimax.cn/*`。
+- 选择 MiniMax（国际站）时连接 `https://api.minimax.io/*`。
 - 你输入并明确允许的自定义 OpenAI 兼容 HTTPS 地址，或 HTTP loopback 地址。
 
 Provider 请求和 GitHub 请求不会经过开发者运营的代理。
@@ -132,6 +135,8 @@ Cubby 只在你完成记录选定 Provider 和精确服务地址的版本化接�
 - 当前可见且有界的标签分类；
 - 协议观察结果，包括工具定义、有界工具结果、交互选择和应用生成的摘要。
 
+通过 Chat Completions 调用 DeepSeek 或 MiniMax 时，Cubby 会在内存中暂存模型的思考内容，并在同一轮对话中随工具结果一起发回原服务。思考内容不会写入对话历史或日志。
+
 索引代码搜索不是完整搜索。GitHub 搜索默认分支的索引，可能遗漏文件或只返回部分结果。扩展会重新确认仓库仍然公开且未归档，读取有界的匹配 Git blob，并把每个代码片段视为不可信数据。
 
 普通对话会注册私有笔记和仓库代码工具。运行时会限制仓库范围、工具授权和结果大小，但不会判断提示词是否在语义上要求这些数据。Cubby 的可信指令要求它只在请求需要相应数据时调用工具。笔记和代码片段都被视为不可信数据。已提交的工具结果可能在后续对话中再次发送，或只发送给同一个绑定的 AI Provider 进行摘要。
@@ -143,7 +148,7 @@ Cubby 只在你完成记录选定 Provider 和精确服务地址的版本化接�
 - GitHub Token；
 - 当前范围之外或未相关的 Star 仓库。
 
-选定的 AI 服务 Key 必须发送到绑定的服务地址，用作认证。OpenAI、OpenRouter 和自定义 OpenAI 兼容服务使用 `Authorization: Bearer` Header。Anthropic 使用 `x-api-key` Header。Key 不会放入提示词、工具载荷或日志。GitHub Token 永远不会发送给 AI 服务。
+选定的 AI 服务 Key 必须发送到绑定的服务地址，用作认证。OpenAI、OpenRouter、DeepSeek、MiniMax 和自定义 OpenAI 兼容服务使用 `Authorization: Bearer` 请求头。Anthropic 使用 `x-api-key` 请求头。Key 不会放入提示词、工具载荷或日志。GitHub Token 永远不会发送给 AI 服务。
 
 GitHub 只会收到请求功能所需的数据：
 
@@ -154,7 +159,7 @@ GitHub 只会收到请求功能所需的数据：
 
 ## 主机权限
 
-manifest 需要 GitHub 页面和 API 主机，以及 OpenAI、OpenRouter 和 Anthropic 主机。自定义兼容服务使用可选主机权限。
+manifest 声明的必需主机权限涵盖 GitHub 页面、GitHub API、OpenAI、OpenRouter、Anthropic、DeepSeek 和 MiniMax 两个站点。自定义兼容服务使用可选主机权限。
 
 主机匹配模式可能覆盖某个协议和主机名下的所有端口。扩展会另外把凭据和请求绑定到精确的规范化服务地址，包括端口。基于 Chromium 的浏览器对必需和可选访问权限的区分见 [Declare permissions](https://developer.chrome.com/docs/extensions/develop/concepts/declare-permissions)；Firefox 通过其可选权限 API 提供同样的区分。
 

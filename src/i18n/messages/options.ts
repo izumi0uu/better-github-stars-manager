@@ -27,6 +27,12 @@ export type OptionsMessages = {
   agentContextWindowRange: string;
   agentModelLabel: string;
   agentModelHint: string;
+  agentDeepSeekModelHint: string;
+  agentMiniMaxChina: string;
+  agentMiniMaxGlobal: string;
+  agentMiniMaxModelHint: string;
+  agentGetKeyLink: (provider: string) => string;
+  agentReplaceKeyHint: (provider: string) => string;
   agentApiKeyLabel: string;
   agentApiKeyHint: string;
   agentApiKeyPlaceholder: string;
@@ -172,6 +178,12 @@ export const enOptionsMessages: OptionsMessages = {
   agentContextWindowRange: "Enter a whole number from 4,096 to 2,000,000.",
   agentModelLabel: "Model",
   agentModelHint: "Use any model ID supported by this service.",
+  agentDeepSeekModelHint: "Use Pro for complex tasks or Flash for quick lookups. Both support a 1M-token context window and have thinking on by default.",
+  agentMiniMaxChina: "MiniMax (China)",
+  agentMiniMaxGlobal: "MiniMax (Global)",
+  agentMiniMaxModelHint: "All four models support a 1M-token context window and have thinking on by default. M4 Highspeed requires a pay-as-you-go key.",
+  agentGetKeyLink: (provider) => `Get a ${provider} API key`,
+  agentReplaceKeyHint: (provider) => `Saving will replace the key for ${provider} on this device. You can test the connection first.`,
   agentApiKeyLabel: "API key",
   agentApiKeyHint: "Stored encrypted on this device.",
   agentApiKeyPlaceholder: "Paste an API key",
@@ -350,6 +362,12 @@ export const zhOptionsMessages: OptionsMessages = {
   agentContextWindowRange: "请输入 4,096 到 2,000,000 之间的整数。",
   agentModelLabel: "模型",
   agentModelHint: "填写这个服务支持的 model ID，之后也可以再改。",
+  agentDeepSeekModelHint: "复杂整理建议用 Pro，快速查询可选 Flash。两者均支持 1M 上下文，默认开启思考。",
+  agentMiniMaxChina: "MiniMax（中国站）",
+  agentMiniMaxGlobal: "MiniMax（国际站）",
+  agentMiniMaxModelHint: "四款模型均支持 1M 上下文，默认开启思考。M4 Highspeed 仅支持按量付费密钥。",
+  agentGetKeyLink: (provider) => `获取 ${provider} API 密钥`,
+  agentReplaceKeyHint: (provider) => `保存会替换本机的 ${provider} 密钥。你可以先测试连接。`,
   agentApiKeyLabel: "API 密钥",
   agentApiKeyHint: "只保存在本机，并会加密存储。",
   agentApiKeyPlaceholder: "粘贴 API 密钥",

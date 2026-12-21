@@ -37,6 +37,9 @@ const FIREFOX_GUARDED_ORIGINS = Object.freeze([
   'https://api.github.com/',
   'https://api.openai.com/',
   'https://api.anthropic.com/',
+  'https://api.deepseek.com/',
+  'https://api.minimax.cn/',
+  'https://api.minimax.io/',
   'https://openrouter.ai/',
 ]);
 

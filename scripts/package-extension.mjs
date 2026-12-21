@@ -78,7 +78,10 @@ const reviewedPermissions = Object.freeze({
   optionalPermissions: Object.freeze([]),
   hostPermissions: Object.freeze([
     'https://api.anthropic.com/*',
+    'https://api.deepseek.com/*',
     'https://api.github.com/*',
+    'https://api.minimax.cn/*',
+    'https://api.minimax.io/*',
     'https://api.openai.com/*',
     'https://github.com/*',
     'https://openrouter.ai/*',

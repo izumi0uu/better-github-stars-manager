@@ -182,6 +182,13 @@ Cubby is your assistant:
 
 Tag writes in regular conversations remain bounded by repository scope, same-turn evidence, and write limits. Organize writes only after you select suggestions and click **Apply**. Conversations, progress, and results persist in IndexedDB so work can recover after the page closes or the Manifest V3 service worker restarts.
 
+Choose a service and model under **Options → Cubby → AI service**. Cubby sets the endpoint and context window for the following services and keeps thinking on by default.
+
+- **DeepSeek** defaults to V4 Pro and also offers V4.1 Flash. [Get a DeepSeek API key](https://platform.deepseek.com/api_keys)
+- **MiniMax** offers M4 (default), M4 Highspeed, M3.1 Flash, and M3. Highspeed requires a pay-as-you-go key. Select the site that issued your key. [China API keys](https://platform.minimax.cn/console/keys) · [Global API keys](https://platform.minimax.io/console/keys)
+
+Paste your key, review the disclosure, select **Accept data sharing**, then **Save & test**. When switching services or sites, you can test the connection before saving. Saving replaces your previous key.
+
 ![Cubby analyzing the library](store-assets/screenshots/readme-cubby-progress.webp)
 
 ![Cubby organization results](store-assets/screenshots/readme-cubby-review.webp)

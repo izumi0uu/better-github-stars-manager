@@ -81,6 +81,81 @@ describe('OpenAI Responses adapter', () => {
     expect(fetchImpl).toHaveBeenCalledOnce();
   });
 
+  it('preserves default thinking and the original call ID across a DeepSeek tool round trip', async () => {
+    const callId = 'call_opaque+token/0=';
+    const bodies: string[] = [];
+    const observed: ModelStreamEvent[] = [];
+    const provider = createOpenAIResponsesProvider({
+      endpoint: 'https://api.deepseek.com/v1/responses',
+      apiKey: 'test-key',
+      model: 'custom-model',
+      fetchImpl: async (_url, init) => {
+        bodies.push(String(init?.body));
+        return responsesSse(bodies.length === 1 ? [
+          createdEvent(),
+          outputAdded(0, { id: 'rs_1', type: 'reasoning', summary: [] }),
+          ...reasoningParts('rs_1', 0),
+          outputDone(0, { id: 'rs_1', type: 'reasoning', summary: [] }),
+          outputAdded(1, { id: 'fc_1', type: 'function_call', call_id: callId, name: 'read_repo' }),
+          functionDelta('fc_1', 1, '{}'),
+          functionDone('fc_1', 1, '{}'),
+          outputDone(1, completedFunction('fc_1', callId, 'read_repo', '{}')),
+          completedEvent(10, 80, 90, { output_tokens_details: { reasoning_tokens: 70 } }),
+        ] : textEvents('ok'));
+      },
+    });
+    const user = { role: 'user' as const, content: 'Inspect the repository.' };
+    const tools = [{ name: 'read_repo', description: 'Inspect a repository.', risk: 'read' as const }];
+    const first = await provider.generate({
+      messages: [user], tools, toolChoice: { name: 'read_repo' }, maxOutputTokens: 512,
+      onStreamEvent: (event) => observed.push(event),
+    });
+    expect(observed.filter((event) => event.type === 'reasoning_progress')).toEqual([
+      { type: 'reasoning_progress' },
+    ]);
+    expect(JSON.stringify(observed)).not.toContain('hidden');
+    const call = first.toolCalls![0];
+    const output = '{"ok":true,"data":{}}';
+    await expect(provider.generate({
+      messages: [
+        user,
+        { role: 'assistant', content: '', toolCalls: [call] },
+        { role: 'tool', content: output, toolCallId: call.id, toolName: call.name },
+      ],
+      tools,
+      maxOutputTokens: 512,
+    })).resolves.toMatchObject({ content: 'ok', finishReason: 'stop' });
+    expect(JSON.parse(bodies[0]).tool_choice).toBe('auto');
+    for (const body of bodies) {
+      expect(JSON.parse(body)).not.toHaveProperty('reasoning');
+      expect(body).not.toContain('hidden');
+    }
+    expect(JSON.parse(bodies[1]).input.slice(1)).toEqual([
+      { type: 'function_call', call_id: callId, name: 'read_repo', arguments: '{}' },
+      { type: 'function_call_output', call_id: callId, output },
+    ]);
+  });
+
+  it('validates forced choices before using auto on the exact DeepSeek origin only', () => {
+    const provider = (endpoint: string) => createOpenAIResponsesProvider({
+      endpoint, apiKey: 'test-key', model: 'custom-model',
+    });
+    const request = {
+      messages: [{ role: 'user' as const, content: 'Read.' }],
+      tools: [{ name: 'read_repo', description: 'Read.', risk: 'read' as const }],
+      maxOutputTokens: 512,
+      toolChoice: 'required' as const,
+    };
+    const direct = provider('https://api.deepseek.com/responses');
+    expect(JSON.parse(direct.prepare(request).serializedRequestBody).tool_choice).toBe('auto');
+    expect(() => direct.prepare({ ...request, toolChoice: { name: 'missing' } }))
+      .toThrow(expect.objectContaining({ code: 'protocol_error' }));
+    expect(() => direct.prepare({ ...request, tools: [] }))
+      .toThrow(expect.objectContaining({ code: 'protocol_error' }));
+    const relay = provider('https://api.deepseek.com.example/v1/responses');
+    expect(JSON.parse(relay.prepare(request).serializedRequestBody).tool_choice).toBe('required');
+  });
+
   it('preserves the active-turn prompt and untrusted summary as ordered user input items', () => {
     const provider = createProvider(async () => responsesSse(textEvents('unused')));
     const prepared = provider.prepare?.({
@@ -294,6 +369,7 @@ describe('OpenAI Responses adapter', () => {
       contentAdded('msg_1', 0, 0, { type: 'output_text', text: '', annotations: [] }),
       textDelta('msg_1', 0, 0, 'A'),
       outputAdded(1, { id: 'rs_1', type: 'reasoning', summary: [] }),
+      ...reasoningParts('rs_1', 1),
       outputAdded(3, {
         id: 'fc_1', type: 'function_call', call_id: 'call_1', name: 'first', arguments: '',
       }),
@@ -336,6 +412,27 @@ describe('OpenAI Responses adapter', () => {
       { type: 'tool_call_start', index: 1, id: 'call_2', name: 'second' },
     ]);
     expect(observed.some((event) => event.type === 'refusal_delta')).toBe(false);
+    expect(observed.some((event) => event.type === 'reasoning_progress')).toBe(false);
+    expect(JSON.stringify(observed)).not.toContain('hidden');
+  });
+
+  it('rejects misplaced or unfinished reasoning content parts', async () => {
+    const started = [createdEvent(), outputAdded(1, { id: 'rs_1', type: 'reasoning' })];
+    const finished = [
+      outputDone(1, { id: 'rs_1', type: 'reasoning' }),
+      ...textEvents('ok').slice(1),
+    ];
+    await expect(generate([
+      ...started,
+      contentAdded('rs_1', 1, 0, { type: 'output_text', text: 'unexpected' }),
+      contentDone('rs_1', 1, 0, { type: 'output_text', text: 'unexpected' }),
+      ...finished,
+    ])).rejects.toMatchObject({ code: 'protocol_error' });
+    await expect(generate([
+      ...started,
+      contentAdded('rs_1', 1, 0, { type: 'reasoning_text', text: '' }),
+      ...finished,
+    ])).rejects.toMatchObject({ code: 'protocol_error' });
   });
 
   it('rejects mismatched item identity and divergent final function arguments', async () => {
@@ -764,6 +861,17 @@ async function generate(events: Array<Record<string, unknown>>) {
     tools: [],
     maxOutputTokens: 32,
   });
+}
+
+function reasoningParts(id: string, index: number) {
+  const identity = { item_id: id, output_index: index, content_index: 0 };
+  return [
+    contentAdded(id, index, 0, { type: 'reasoning_text', text: '' }),
+    { type: 'response.reasoning_text.delta', ...identity, delta: '' },
+    { type: 'response.reasoning_text.delta', ...identity, delta: 'hidden' },
+    { type: 'response.reasoning_text.done', ...identity, text: 'hidden' },
+    contentDone(id, index, 0, { type: 'reasoning_text', text: 'hidden' }),
+  ];
 }
 
 function textEvents(text: string): Array<Record<string, unknown>> {

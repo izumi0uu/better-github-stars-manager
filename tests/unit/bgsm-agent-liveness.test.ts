@@ -89,6 +89,19 @@ describe('Cubby progress-aware liveness', () => {
     assert.equal(liveness.signal.aborted, true);
   });
 
+  it('keeps the stream alive during thinking and times out when progress stops', () => {
+    const clock = new ManualClock();
+    const liveness = createLiveness(clock);
+    const request = liveness.beginProviderRequest();
+    request.observeStreamEvent({ type: 'response_start' });
+    clock.advanceBy(44);
+    request.observeStreamEvent({ type: 'reasoning_progress' });
+    clock.advanceBy(44);
+    assert.equal(request.signal.aborted, false);
+    clock.advanceBy(1);
+    assert.equal(liveness.timeoutReason, 'stream_idle_timeout');
+  });
+
   it('allows a healthy multi-step turn to exceed ninety seconds while progress continues', () => {
     const clock = new ManualClock();
     const liveness = createLiveness(clock);

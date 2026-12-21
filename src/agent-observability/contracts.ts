@@ -83,7 +83,7 @@ export type DevTraceEventDataByKind = Readonly<{
     requestKind: ProviderRequestKind;
     providerStep: number | null;
     requestAttempt: number;
-    providerClass: 'openai' | 'openrouter' | 'anthropic' | 'custom';
+    providerClass: typeof PROVIDER_CLASSES[number];
     protocol: 'chat_completions' | 'responses' | 'anthropic_messages';
     modelCapabilityRevision: string;
     requestBytes: number;
@@ -662,6 +662,10 @@ function validateEventData(kind: DevTraceEventKind, value: unknown): void {
 
 type FieldValidator = (value: unknown, label: string) => void;
 
+const PROVIDER_CLASSES = [
+  'openai', 'openrouter', 'anthropic', 'deepseek', 'minimax-cn', 'minimax', 'custom',
+] as const;
+
 const PROVIDER_REQUEST_KINDS = [
   'turn',
   'historical_summary',
@@ -688,7 +692,7 @@ const EVENT_DATA_SCHEMAS: Readonly<Record<DevTraceEventKind, Readonly<Record<str
     requestKind: oneOf(PROVIDER_REQUEST_KINDS),
     providerStep: nullableInteger,
     requestAttempt: positiveInteger,
-    providerClass: oneOf(['openai', 'openrouter', 'anthropic', 'custom']),
+    providerClass: oneOf(PROVIDER_CLASSES),
     protocol: oneOf(['chat_completions', 'responses', 'anthropic_messages']),
     modelCapabilityRevision: requiredString,
     requestBytes: nonNegativeInteger,

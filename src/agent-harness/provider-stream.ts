@@ -9,6 +9,7 @@ import {
 
 export type ModelStreamEvent =
   | Readonly<{ type: 'response_start' }>
+  | Readonly<{ type: 'reasoning_progress' }>
   | Readonly<{ type: 'text_delta'; delta: string }>
   | Readonly<{ type: 'refusal_delta'; delta: string }>
   | Readonly<{ type: 'tool_call_start'; index: number; id: string; name: string }>
@@ -109,6 +110,11 @@ export async function aggregateModelStream(
           if (started) throw protocolError('Provider stream emitted response_start more than once.');
           started = true;
           emit(event);
+          break;
+        }
+        case 'reasoning_progress': {
+          requireStarted(started);
+          emit({ type: 'reasoning_progress' });
           break;
         }
         case 'text_delta': {

@@ -247,6 +247,7 @@ export function createAgentTurnLiveness(
             emitWatchdogState('stream_idle', 'progress', streamIdleTimeoutMs);
             armStreamIdle();
             return;
+          case 'reasoning_progress':
           case 'tool_call_start':
           case 'tool_call_end':
           case 'usage':

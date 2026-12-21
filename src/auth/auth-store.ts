@@ -234,10 +234,6 @@ function mergeStoredConfig(stored: Partial<Config>): Config {
   return {
     ...DEFAULT_CONFIG,
     ...stored,
-    agentProvider: normalizeAgentProviderConfig({
-      ...DEFAULT_CONFIG.agentProvider,
-      ...stored.agentProvider,
-    }),
     agentDataDisclosureAcceptance: normalizeAgentDataDisclosureAcceptance(
       stored.agentDataDisclosureAcceptance,
     ),

@@ -50,7 +50,7 @@ Better GitHub Stars Manager 把 GitHub Stars 页面变成本地优先的仓库�
 - 按语言、标签和未打标签状态筛选；
 - 通过自己的 Secret GitHub Gist 只同步批注层；
 - 通过可选的 Watch Inbox 查看当前已 Star 仓库的 GitHub 通知，并单独查看已 Watch 仓库的参考计数；
-- 使用自己的 OpenAI、OpenRouter、Anthropic 或兼容 AI 服务运行 Cubby。
+- 使用自己的 OpenAI、OpenRouter、Anthropic、DeepSeek、MiniMax 或兼容 AI 服务运行 Cubby。
 
 普通 Cubby 提示词可以授权有界的标签修改。每次写入仍受本轮本地证据、操作限制和当前写策略约束。
 
@@ -71,7 +71,7 @@ Firefox 生产输出从当前 Chrome 生产清单精确推导而来，只修改�
 - `browser_specific_settings.gecko.id`：`{5aeb7340-40e6-428d-9566-f3cacbe06352}`——永久附加组件 ID；不要更改，也不要将其复用到其他附加组件；
 - `browser_specific_settings.gecko.strict_min_version`：`140.0`；
 - 必需权限：`storage`、`alarms`；
-- 必需主机权限：`https://github.com/*`、`https://api.github.com/*`、`https://api.openai.com/*`、`https://openrouter.ai/*`、`https://api.anthropic.com/*`；
+- 必需主机权限包括 `https://github.com/*`、`https://api.github.com/*`、`https://api.openai.com/*`、`https://openrouter.ai/*`、`https://api.anthropic.com/*`、`https://api.deepseek.com/*`、`https://api.minimax.cn/*`、`https://api.minimax.io/*`。
 - 可选主机权限：`https://*/*`、`http://localhost/*`、`http://127.0.0.1/*`；
 - 必需数据收集权限：`authenticationInfo`、`websiteActivity`、`websiteContent`；
 - 可选数据收集权限：`personalCommunications`；
@@ -211,9 +211,13 @@ runtime verifier 会运行完整 Vitest 与 regression、Firefox 生产构建、
 
 验证用户提供的 Token，获取 Star 和 Watch 仓库；只有启用 Watch Inbox 后才获取 Notifications；按请求执行有界的公开代码搜索；通过用户自己的 Secret Gist 同步批注。
 
-### `https://api.openai.com/*`、`https://openrouter.ai/*`、`https://api.anthropic.com/*`
+### `https://api.openai.com/*`、`https://openrouter.ai/*`、`https://api.anthropic.com/*`、`https://api.deepseek.com/*`
 
-当用户配置 OpenAI、OpenRouter 或 Anthropic 后，用于测试连接，并让 Cubby 直接连接对应服务运行。
+当用户配置 OpenAI、OpenRouter、Anthropic 或 DeepSeek 后，用于测试连接，并让 Cubby 直接连接对应服务运行。
+
+### `https://api.minimax.cn/*` 和 `https://api.minimax.io/*`
+
+这两项必需的主机权限分别对应 MiniMax（中国站）和 MiniMax（国际站）。Cubby 仅向用户所选站点发送连接测试请求、任务请求和 API Key。
 
 ### 可选的自定义 AI 服务主机
 

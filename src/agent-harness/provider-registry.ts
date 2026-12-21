@@ -5,6 +5,8 @@ import type {
 import { AGENT_PROVIDER_TIMEOUT } from '@/api/errors';
 import type { ModelMessage } from './messages';
 import {
+  THINKING_PROBE_OUTPUT_TOKENS,
+  usesInterleavedThinking,
   getProvider,
   normalizeAgentModel,
   resolveAgentProviderEndpoint,
@@ -172,6 +174,9 @@ export async function runAgentProviderConnectionProbe(
     controller.abort();
   }, input.timeoutMs);
   let phase: AgentProviderProbePhase = 'tool_request';
+  const maxOutputTokens = usesInterleavedThinking(input.endpoint)
+    ? THINKING_PROBE_OUTPUT_TOKENS
+    : 64;
   const userMessage: ModelMessage = {
     role: 'user',
     content: `Call ${PROBE_TOOL_NAME} with nonce "bgsm", then acknowledge its result.`,
@@ -181,7 +186,7 @@ export async function runAgentProviderConnectionProbe(
       messages: [userMessage],
       tools: [PROBE_TOOL],
       toolChoice: { name: PROBE_TOOL_NAME },
-      maxOutputTokens: 64,
+      maxOutputTokens,
       signal: controller.signal,
     });
     if (
@@ -206,7 +211,7 @@ export async function runAgentProviderConnectionProbe(
         },
       ],
       tools: [PROBE_TOOL],
-      maxOutputTokens: 64,
+      maxOutputTokens,
       signal: controller.signal,
     });
     const preview = (acknowledgement.content ?? '').trim().slice(0, 160);

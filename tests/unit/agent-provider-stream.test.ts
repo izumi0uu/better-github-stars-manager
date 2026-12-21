@@ -48,6 +48,19 @@ describe('provider stream aggregation', () => {
     expect(observer.mock.calls.map(([event]) => event)).toEqual(events);
   });
 
+  it('only forwards a content-free signal when an adapter reports reasoning progress', async () => {
+    const progress = { type: 'reasoning_progress' as const, delta: 'hidden' };
+    const observed: ModelStreamEvent[] = [];
+    const result = await aggregateModelStream(eventStream([
+      { type: 'response_start' },
+      progress,
+      { type: 'text_delta', delta: 'visible' },
+      { type: 'response_end', finishReason: 'stop' },
+    ]), (event) => observed.push(event));
+    expect(observed[1]).toEqual({ type: 'reasoning_progress' });
+    expect(result).toEqual({ content: 'visible', finishReason: 'stop' });
+  });
+
   it('retains valid cache and reasoning subsets without adding them to totals again', async () => {
     const usage = {
       inputTokens: 20,

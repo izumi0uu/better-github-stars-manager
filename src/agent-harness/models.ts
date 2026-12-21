@@ -9,6 +9,21 @@ import type {
 } from '@/types';
 import { CONTEXT_BUDGET_POLICY_REVISION } from './compaction/budgets';
 
+export const DEEPSEEK_API_ORIGIN = 'https://api.deepseek.com';
+export const MINIMAX_CN_API_ORIGIN = 'https://api.minimax.cn';
+export const MINIMAX_API_ORIGIN = 'https://api.minimax.io';
+
+export function isMiniMaxProvider(provider: AgentProviderId): boolean {
+  return provider === 'minimax-cn' || provider === 'minimax';
+}
+
+export function usesInterleavedThinking(endpoint: AgentProviderEndpoint): boolean {
+  return endpoint.canonicalOrigin === DEEPSEEK_API_ORIGIN || isMiniMaxProvider(endpoint.provider);
+}
+
+// These services count thinking tokens against each probe's output limit.
+export const THINKING_PROBE_OUTPUT_TOKENS = 1_024;
+
 export type AgentModelDefinition = {
   id: string;
   label: string;
@@ -21,6 +36,7 @@ export type AgentProviderDefinition = {
   id: AgentProviderId;
   label: string;
   baseUrl: string;
+  apiKeyUrl?: string;
   defaultModel: string;
   models: AgentModelDefinition[];
 };
@@ -56,6 +72,13 @@ export type AgentProviderEndpoint = Readonly<{
   completionPathname: string;
   profile: AgentProviderProfile;
 }>;
+
+const MINIMAX_MODELS = [
+  model('MiniMax-M4', 'MiniMax M4', 1_000_000, 256_000, 'minimax:m4'),
+  model('MiniMax-M4-Highspeed', 'MiniMax M4 Highspeed', 1_000_000, 256_000, 'minimax:m4-highspeed'),
+  model('MiniMax-M3.1-Flash', 'MiniMax M3.1 Flash', 1_000_000, 512_000, 'minimax:m3.1-flash'),
+  model('MiniMax-M3', 'MiniMax M3', 1_000_000, 512_000, 'minimax:m3'),
+] as const;
 
 const PROVIDERS: Record<
   AgentProviderId,
@@ -122,6 +145,33 @@ const PROVIDERS: Record<
       model('claude-sonnet-4-5', 'Claude Sonnet 4.5', 1_000_000, 64_000, 'pi-ai:0.80.10:anthropic'),
       model('claude-haiku-4-5', 'Claude Haiku 4.5', 200_000, 64_000, 'anthropic:standard-context:2026-07-17'),
     ],
+  },
+  deepseek: {
+    id: 'deepseek',
+    label: 'DeepSeek',
+    baseUrl: `${DEEPSEEK_API_ORIGIN}/v1`,
+    apiKeyUrl: 'https://platform.deepseek.com/api_keys',
+    defaultModel: 'deepseek-v4-pro',
+    models: [
+      model('deepseek-v4-pro', 'DeepSeek V4 Pro', 1_048_576, 393_216, 'deepseek:v4-pro-0813'),
+      model('deepseek-flash', 'DeepSeek V4.1 Flash', 1_048_576, 393_216, 'deepseek:v4.1-flash-1214'),
+    ],
+  },
+  'minimax-cn': {
+    id: 'minimax-cn',
+    label: 'MiniMax (China)',
+    baseUrl: `${MINIMAX_CN_API_ORIGIN}/v1`,
+    apiKeyUrl: 'https://platform.minimax.cn/console/keys',
+    defaultModel: 'MiniMax-M4',
+    models: MINIMAX_MODELS,
+  },
+  minimax: {
+    id: 'minimax',
+    label: 'MiniMax (Global)',
+    baseUrl: `${MINIMAX_API_ORIGIN}/v1`,
+    apiKeyUrl: 'https://platform.minimax.io/console/keys',
+    defaultModel: 'MiniMax-M4',
+    models: MINIMAX_MODELS,
   },
   'custom-openai-compatible': {
     id: 'custom-openai-compatible',
@@ -196,6 +246,7 @@ export function resolveAgentModelContextCapability(input: Readonly<{
 function findUniqueKnownModelContextCapability(
   modelId: string,
 ): AgentModelContextCapability | undefined {
+  // Keep the custom-service preset list stable when adding built-in providers.
   let match: AgentModelContextCapability | undefined;
   for (const provider of ['openai', 'openrouter', 'anthropic'] as const) {
     const candidate = PROVIDERS[provider].models.find((model) => model.id === modelId)
@@ -244,11 +295,12 @@ function model(
   });
 }
 
+function isAgentProviderId(value: unknown): value is AgentProviderId {
+  return typeof value === 'string' && Object.hasOwn(PROVIDERS, value);
+}
+
 export function normalizeAgentProvider(value: unknown): AgentProviderId {
-  if (value === 'openrouter') return 'openrouter';
-  if (value === 'anthropic') return 'anthropic';
-  if (value === 'custom-openai-compatible') return 'custom-openai-compatible';
-  return 'openai';
+  return isAgentProviderId(value) ? value : 'openai';
 }
 
 export function normalizeAgentCustomProviderProtocol(
@@ -355,12 +407,7 @@ export function normalizeAgentCredentialScope(
 ): AgentCredentialScope | null {
   if (!value || typeof value !== 'object') return null;
   const candidate = value as Partial<AgentCredentialScope>;
-  if (
-    candidate.provider !== 'openai' &&
-    candidate.provider !== 'openrouter' &&
-    candidate.provider !== 'anthropic' &&
-    candidate.provider !== 'custom-openai-compatible'
-  ) return null;
+  if (!isAgentProviderId(candidate.provider)) return null;
   if (typeof candidate.origin !== 'string') return null;
   try {
     const origin = new URL(candidate.origin).origin;
@@ -572,12 +619,9 @@ function chatCompletionsProfile(
   return Object.freeze({
     adapter: 'openai-compatible',
     protocol: 'chat-completions',
-    identityVersion: provider === 'openai'
-      ? 'openai-chat-completions:v1'
-      : provider === 'openrouter'
-        ? 'openrouter-chat-completions:v1'
-        : 'custom-openai-compatible-chat-completions:v1',
-    outputTokenField: provider === 'openai' ? 'max_completion_tokens' : 'max_tokens',
+    identityVersion: `${provider}-chat-completions:v1`,
+    outputTokenField: provider === 'openai' || isMiniMaxProvider(provider)
+      ? 'max_completion_tokens' : 'max_tokens',
   });
 }
 

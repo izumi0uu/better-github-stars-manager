@@ -5,6 +5,10 @@ import {
   testRegisteredAgentProviderConnection,
 } from '@/agent-harness/provider-registry';
 import {
+  getProvider,
+  isSavedAgentCredentialEligible,
+  normalizeAgentProviderConfig,
+  resolveAgentModelContextCapability,
   resolveAgentProviderEndpoint,
 } from '@/agent-harness/models';
 import type {
@@ -17,6 +21,9 @@ const CASES = [
   ['openai', null, null, 'openai-responses', 'responses'],
   ['openrouter', null, null, 'openai-compatible', 'chat-completions'],
   ['anthropic', null, null, 'anthropic-messages', 'anthropic-messages'],
+  ['deepseek', null, null, 'openai-compatible', 'chat-completions'],
+  ['minimax-cn', null, null, 'openai-compatible', 'chat-completions'],
+  ['minimax', null, null, 'openai-compatible', 'chat-completions'],
   ['custom-openai-compatible', 'chat-completions', 'https://relay.example/v1', 'openai-compatible', 'chat-completions'],
   ['custom-openai-compatible', 'responses', 'https://relay.example/v1', 'openai-responses', 'responses'],
 ] as const satisfies ReadonlyArray<readonly [
@@ -57,6 +64,62 @@ describe('Agent provider registry', () => {
       'openai-responses',
       'anthropic-messages',
     ]));
+  });
+
+  it('trusts the DeepSeek model limits only for the built-in service', () => {
+    const provider = getProvider('deepseek');
+    expect(provider.defaultModel).toBe('deepseek-v4-pro');
+    expect(provider.models.map((model) => model.id)).toEqual(['deepseek-v4-pro', 'deepseek-flash']);
+    for (const { id: model } of provider.models) {
+      expect(resolveAgentModelContextCapability({ provider: 'deepseek', model })).toMatchObject({
+        source: 'builtin-official', contextWindow: 1_048_576, maxOutputTokens: 393_216,
+      });
+      const custom = { provider: 'custom-openai-compatible' as const, model };
+      expect(resolveAgentModelContextCapability(custom)).toBeUndefined();
+      expect(resolveAgentModelContextCapability({ ...custom, declaredContextWindow: 32_768 }))
+        .toMatchObject({ source: 'user-declared', contextWindow: 32_768, maxOutputTokens: 8_192 });
+    }
+  });
+
+  it.each([
+    ['minimax-cn', 'https://api.minimax.cn'],
+    ['minimax', 'https://api.minimax.io'],
+  ] as const)('pins %s to its own endpoint and model limits', (provider, origin) => {
+    const service = getProvider(provider);
+    expect(service.defaultModel).toBe('MiniMax-M4');
+    expect(resolveAgentProviderEndpoint(provider, 'https://relay.example', 'responses'))
+      .toMatchObject({ canonicalOrigin: origin, completionEndpoint: origin + '/v1/chat/completions' });
+    const models = ['MiniMax-M4', 'MiniMax-M4-Highspeed', 'MiniMax-M3.1-Flash', 'MiniMax-M3'];
+    expect(service.models.map(({ id }) => id)).toEqual(models);
+    for (const model of models) {
+      expect(resolveAgentModelContextCapability({ provider, model })).toMatchObject({
+        source: 'builtin-official', contextWindow: 1_000_000,
+        maxOutputTokens: model.startsWith('MiniMax-M4') ? 256_000 : 512_000,
+      });
+      expect(resolveAgentModelContextCapability({ provider: 'custom-openai-compatible', model }))
+        .toBeUndefined();
+    }
+  });
+
+  it('separates built-in and custom credentials even on the same DeepSeek origin', () => {
+    const origin = 'https://api.deepseek.com';
+    const saved = normalizeAgentProviderConfig({
+      provider: 'deepseek', protocol: 'responses', baseUrl: 'https://relay.example',
+      apiKeyEncrypted: 'ciphertext', apiKeyCryptoMeta: { iv: 'iv', salt: 'salt' },
+      credentialScope: { provider: 'deepseek', origin }, credentialRevision: 'cr:v1:test',
+    });
+    expect(saved).toMatchObject({ provider: 'deepseek', protocol: null, baseUrl: null });
+    expect(isSavedAgentCredentialEligible(saved, saved)).toBe(true);
+    const custom = normalizeAgentProviderConfig({
+      ...saved, provider: 'custom-openai-compatible', baseUrl: origin + '/v1',
+      credentialScope: { provider: 'custom-openai-compatible', origin },
+    });
+    expect(isSavedAgentCredentialEligible(custom, custom)).toBe(true);
+    expect(isSavedAgentCredentialEligible(custom, saved)).toBe(false);
+    expect(isSavedAgentCredentialEligible(saved, custom)).toBe(false);
+    expect(normalizeAgentProviderConfig({
+      ...saved, credentialScope: { provider: 'deepseek', origin: origin + ':8443' },
+    }).credentialScope).toBeNull();
   });
 
   it('normalizes the model reported by the shared two-turn connection probe', async () => {

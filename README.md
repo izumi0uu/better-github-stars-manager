@@ -181,6 +181,13 @@ Cubby 是你的助手：
 
 普通对话中的标签写入受仓库范围、本轮证据和数量限制。Organize 只有在你选择建议并点击 **Apply** 后才会写入标签。会话、进度和结果保存在 IndexedDB 中，页面关闭或 Manifest V3 service worker 重启后仍可恢复。
 
+在 **选项 → Cubby → AI 服务** 中选择服务和模型。以下内置服务会自动配置地址和上下文窗口，默认开启思考。
+
+- **DeepSeek** 默认使用 V4 Pro，也可选择 V4.1 Flash。[获取 DeepSeek 密钥](https://platform.deepseek.com/api_keys)
+- **MiniMax** 请选择签发密钥的站点。可用模型有 M4（默认）、M4 Highspeed、M3.1 Flash 和 M3。Highspeed 仅支持按量付费。[中国站密钥](https://platform.minimax.cn/console/keys) · [国际站密钥](https://platform.minimax.io/console/keys)
+
+粘贴密钥，阅读说明并点击 **接受数据共享**，再点 **保存并测试**。切换服务或站点时，可以先测试连接，保存后会替换原密钥。
+
 ![Cubby 分析资料库](store-assets/screenshots/readme-cubby-progress.webp)
 
 ![Cubby 整理结果](store-assets/screenshots/readme-cubby-review.webp)

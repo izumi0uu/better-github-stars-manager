@@ -845,6 +845,9 @@ describe('Options preferences', () => {
     ['openai', 'gpt-5.4', 'https://api.openai.com'],
     ['openrouter', 'openrouter/auto', 'https://openrouter.ai'],
     ['anthropic', 'claude-sonnet-4-5', 'https://api.anthropic.com'],
+    ['deepseek', 'deepseek-v4-pro', 'https://api.deepseek.com'],
+    ['minimax-cn', 'MiniMax-M4', 'https://api.minimax.cn'],
+    ['minimax', 'MiniMax-M4', 'https://api.minimax.io'],
   ] as const)(
     'keeps protocol and Base URL out of the ordinary %s service form',
     async (provider, model, origin) => {
@@ -885,6 +888,79 @@ describe('Options preferences', () => {
       expect(document.querySelector('#agent-base-url')).toBeNull();
     },
   );
+
+  it.each([
+    {
+      provider: 'deepseek', service: 'DeepSeek', origin: 'https://api.deepseek.com',
+      keys: 'https://platform.deepseek.com/api_keys', contextWindow: 1_048_576,
+      initial: 'DeepSeek V4 Pro', next: 'DeepSeek V4.1 Flash', model: 'deepseek-flash',
+    },
+    {
+      provider: 'minimax-cn', service: 'MiniMax (China)', origin: 'https://api.minimax.cn',
+      keys: 'https://platform.minimax.cn/console/keys', contextWindow: 1_000_000,
+      initial: 'MiniMax M4', next: 'MiniMax M3.1 Flash', model: 'MiniMax-M3.1-Flash',
+    },
+    {
+      provider: 'minimax', service: 'MiniMax (Global)', origin: 'https://api.minimax.io',
+      keys: 'https://platform.minimax.io/console/keys', contextWindow: 1_000_000,
+      initial: 'MiniMax M4', next: 'MiniMax M4 Highspeed', model: 'MiniMax-M4-Highspeed',
+    },
+  ])('configures $provider presets without carrying over another service’s draft key', async ({
+    provider, service, origin, keys, contextWindow, initial, next, model,
+  }) => {
+    authMocks.getConfig.mockResolvedValue(config());
+    authMocks.hasToken.mockResolvedValue(true);
+    await renderOptions();
+    const choose = async (target: string, name: string) => {
+      await act(async () => {
+        document.querySelector(target)!.dispatchEvent(new KeyboardEvent('keydown', {
+          key: 'ArrowDown', bubbles: true,
+        }));
+      });
+      const item = [...document.querySelectorAll<HTMLElement>('[role="option"]')]
+        .find((option) => option.textContent?.includes(name));
+      expect(item).toBeDefined();
+      await act(async () => item!.click());
+    };
+    const key = () => document.querySelector<HTMLInputElement>('#agent-api-key')!;
+    const save = () => [...document.querySelectorAll('button')]
+      .find((button) => button.textContent?.trim() === watchCopy.agentSave)!;
+    if (provider === 'minimax') await choose('#agent-provider', 'MiniMax (China)');
+    await setInputValue(key(), 'other-service-key');
+    await choose('#agent-provider', service);
+    expect(key().value).toBe('');
+    expect(document.querySelector('#agent-model')?.textContent).toContain(initial);
+    expect(document.querySelector('#agent-provider-context-window')).toBeNull();
+    expect(document.querySelector('#agent-base-url')).toBeNull();
+    expect(document.querySelector(`a[href="${keys}"]`)?.getAttribute('rel'))
+      .toContain('noreferrer');
+    await setInputValue(key(), 'synthetic-service-key');
+    expect(save().disabled).toBe(true);
+    await click(document.querySelector<HTMLButtonElement>('[data-testid="agent-data-disclosure"] button')!);
+    expect(authMocks.acceptAgentDataDisclosure).toHaveBeenCalledWith({
+      provider, protocol: null, baseUrl: origin + '/v1',
+    });
+    await choose('#agent-model', next);
+    expect(save().disabled).toBe(false);
+    expect(chrome.permissions.request).not.toHaveBeenCalled();
+    const working = document.querySelector<HTMLInputElement>('#agent-working-context-window')!;
+    await setInputValue(working, String(contextWindow));
+    expect(save().disabled).toBe(false);
+    await setInputValue(working, String(contextWindow + 1));
+    expect(save().disabled).toBe(true);
+    await setInputValue(working, '');
+    await click(save());
+    const selection = {
+      provider, model, protocol: null, baseUrl: null,
+      declaredContextWindow: null, workingContextWindow: null,
+    };
+    expect(authMocks.updateAgentProviderConfig).toHaveBeenCalledWith({
+      ...selection, apiKey: 'synthetic-service-key',
+    });
+    expect(chrome.runtime.sendMessage).toHaveBeenCalledWith({
+      ...selection, type: 'testAgentProviderConnection', apiKey: undefined,
+    });
+  });
 
   it('saves a custom AI service without requesting host access', async () => {
     authMocks.getConfig.mockResolvedValue(config({
