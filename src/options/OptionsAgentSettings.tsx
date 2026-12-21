@@ -196,6 +196,9 @@ export function OptionsAgentSettings({
     !agentWorkingContextExceedsProvider;
   const agentContextSettingsValid = agentDeclaredContextValid && agentWorkingContextValid;
   const agentBaseUrlReady = !customAgentSelected || !!agentBaseUrl.trim();
+  const canRemoveSavedAgentApiKey = !!savedAgentProviderConfig.apiKeyEncrypted &&
+    savedAgentProviderConfig.provider === agentProvider &&
+    (!customAgentSelected || agentBaseUrl === (savedAgentProviderConfig.baseUrl ?? ""));
   const hasEligibleSavedAgentApiKey = isSavedAgentCredentialEligible(
     savedAgentProviderConfig,
     {
@@ -802,7 +805,7 @@ export function OptionsAgentSettings({
               m.options.agentTest
             )}
           </Button>
-          {hasEligibleSavedAgentApiKey && (
+          {canRemoveSavedAgentApiKey && (
             <Button variant="ghost" onClick={() => void clearAgentApiKey()}>
               {m.options.agentRemoveKey}
             </Button>

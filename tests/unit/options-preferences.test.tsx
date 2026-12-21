@@ -195,6 +195,18 @@ async function renderOptions() {
   });
 }
 
+async function choose(target: string, name: string) {
+  await act(async () => {
+    document.querySelector(target)!.dispatchEvent(new KeyboardEvent('keydown', {
+      key: 'ArrowDown', bubbles: true,
+    }));
+  });
+  const item = [...document.querySelectorAll<HTMLElement>('[role="option"]')]
+    .find((option) => option.textContent?.includes(name));
+  expect(item).toBeDefined();
+  await act(async () => item!.click());
+}
+
 async function blur(input: HTMLInputElement) {
   await act(async () => {
     input.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
@@ -912,17 +924,6 @@ describe('Options preferences', () => {
     authMocks.getConfig.mockResolvedValue(config());
     authMocks.hasToken.mockResolvedValue(true);
     await renderOptions();
-    const choose = async (target: string, name: string) => {
-      await act(async () => {
-        document.querySelector(target)!.dispatchEvent(new KeyboardEvent('keydown', {
-          key: 'ArrowDown', bubbles: true,
-        }));
-      });
-      const item = [...document.querySelectorAll<HTMLElement>('[role="option"]')]
-        .find((option) => option.textContent?.includes(name));
-      expect(item).toBeDefined();
-      await act(async () => item!.click());
-    };
     const key = () => document.querySelector<HTMLInputElement>('#agent-api-key')!;
     const save = () => [...document.querySelectorAll('button')]
       .find((button) => button.textContent?.trim() === watchCopy.agentSave)!;
@@ -1570,6 +1571,45 @@ describe('Options preferences', () => {
 
     expect(modelInput?.value).toBe('draft-model-not-yet-saved');
     expect(document.body.textContent).toContain('Accept data sharing');
+  });
+
+  it.each([
+    ['openai', 'OpenAI', 'https://api.openai.com'],
+    ['custom-openai-compatible', 'Custom AI service', 'https://relay.example.com'],
+  ] as const)('allows removing an unusable %s key only at its saved service', async (provider, label, origin) => {
+    const custom = provider === 'custom-openai-compatible';
+    const baseUrl = custom ? origin + '/v1' : null;
+    authMocks.getConfig.mockResolvedValue(config({
+      agentProvider: {
+        provider, baseUrl, model: 'gpt-5.4', protocol: custom ? 'chat-completions' : null,
+        apiKeyEncrypted: 'saved-cipher',
+        apiKeyCryptoMeta: { iv: 'saved-iv', salt: 'saved-salt' },
+        credentialScope: custom ? { provider, origin } : null,
+        credentialRevision: null,
+        capability: null,
+      },
+      agentDataDisclosureAcceptance: { version: 2, provider, origin, acceptedAt: 1 },
+    }));
+    authMocks.hasToken.mockResolvedValue(true);
+    vi.mocked(chrome.permissions.contains).mockImplementation(() => Promise.resolve(true) as never);
+    await renderOptions();
+
+    const button = (name: string) => [...document.querySelectorAll('button')]
+      .find((item) => item.textContent?.trim() === name);
+    expect(button(watchCopy.agentTest)?.disabled).toBe(true);
+    expect(button(watchCopy.agentRemoveKey)).toBeInstanceOf(HTMLButtonElement);
+    if (baseUrl) {
+      const input = document.querySelector<HTMLInputElement>('#agent-base-url')!;
+      await setInputValue(input, origin + ':8443/v1');
+      expect(button(watchCopy.agentRemoveKey)).toBeUndefined();
+      await setInputValue(input, baseUrl);
+    }
+    await choose('#agent-provider', 'DeepSeek');
+    expect(button(watchCopy.agentRemoveKey)).toBeUndefined();
+    await choose('#agent-provider', label);
+    expect(authMocks.clearAgentProviderApiKey).not.toHaveBeenCalled();
+    await click(button(watchCopy.agentRemoveKey)!);
+    expect(authMocks.clearAgentProviderApiKey).toHaveBeenCalledOnce();
   });
 
   it('lets the user remove a saved AI service key', async () => {
