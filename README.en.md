@@ -195,13 +195,15 @@ The core library stays in the current browser. Only GitHub synchronization, Secr
 | Capability | Storage | Network destination | Optional? |
 |---|---|---|---|
 | Stars, repository metadata, and filter state | IndexedDB and `chrome.storage.local` | GitHub API | Core |
-| Tags, notes, favorites, and tag metadata | IndexedDB | None by default; GitHub Gist during Push or Pull | Gist transport is optional |
+| Tags, notes, favorites, and tag metadata | IndexedDB | GitHub Gist when you link a backup, push, or pull | Gist transport is optional |
 | Watch snapshots and notifications | IndexedDB | GitHub API | Optional `notifications` scope |
 | Following snapshots and For You cache | IndexedDB | GitHub API | Following needs optional `read:user` scope |
 | Cubby conversations, recovery records, and artifacts | IndexedDB | Your configured AI service | Optional |
 | GitHub token and AI API key | Encrypted in `chrome.storage.local` | Sent only to their respective services | Configured per capability |
 
 Secret Gist **Push** and **Pull** sync only the annotation layer. Repository metadata is rebuilt from GitHub. Watch, Following, For You, Cubby conversations, and Organize records never enter the Gist.
+
+**Restore an existing backup** before your first Push on a new device. After verifying the same GitHub account, go to **Options → Gist sync**, paste the ID from the end of your secret Gist’s URL, and choose **Verify & link**. This checks the backup without changing it. Select **Gist → Pull** on your Stars page to merge the backup with your local data. If no Gist is linked, **Push** creates a new one.
 
 The GitHub token is encrypted locally; this protection is not equivalent to an operating-system keychain. Cubby conversations, recovery records, and artifacts remain unencrypted in the extension's IndexedDB. Uninstalling the extension removes Chrome's local extension storage but does not delete the sync Gist from your GitHub account.
 

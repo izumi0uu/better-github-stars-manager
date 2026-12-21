@@ -1,7 +1,15 @@
 import 'fake-indexeddb/auto';
 import assert from 'node:assert/strict';
 import { afterAll, afterEach, describe, it } from 'vitest';
-import { GIST_PUSH_FAILED } from '../../../src/api/errors';
+import {
+  GIST_ALREADY_BOUND,
+  GIST_BIND_FAILED,
+  GIST_BIND_INVALID,
+  GIST_ID_INVALID,
+  GIST_NO_TOKEN,
+  GIST_NOT_BOUND,
+  GIST_PUSH_FAILED,
+} from '../../../src/api/errors';
 import type { GistPayload } from '../../../src/types';
 import { createChromeMock, response } from '../../helpers/chrome-mock';
 
@@ -81,7 +89,147 @@ afterAll(async () => {
   await db.close();
 });
 
+describe('Binding an existing sync Gist', () => {
+  const id = 'abcdef0123456789abcdef0123456789';
+  const file = 'better-github-stars-manager-tags.json';
+  const mtime = '2026-06-24T12:00:00.000Z';
+  const snapshot = {
+    v: 2, exportedAt: mtime,
+    tags: {
+      'owner/remote': {
+        manualTags: ['topic'], autoTags: [], dismissedAutoTags: [],
+        manualTagsMtime: mtime, autoTagsMtime: mtime, dismissedAutoTagsMtime: mtime,
+        notes: 'remote', mtime,
+      },
+    },
+    tagMeta: { topic: { color: null, dimension: null, mtime } },
+  } satisfies GistPayload;
+  const gist = {
+    id, owner: { login: 'Octocat' }, public: false,
+    files: { [file]: { content: JSON.stringify(snapshot) } },
+  };
+
+  it('validates without merging or uploading, then reuses the same Gist for Pull and Push', async () => {
+    await resetState();
+    await storeSyntheticToken();
+    await authStore.update({ gistSyncCursor: mtime });
+    await idbTagStore.setTags('owner/local', ['local']);
+    const requests: string[] = [];
+    globalThis.fetch = async (url, init) => {
+      requests.push(`${init?.method ?? 'GET'} ${url}`);
+      assert.equal(new Headers(init?.headers).get('Authorization'), 'Bearer github_pat_gist_regression');
+      return response(200, gist);
+    };
+
+    assert.deepEqual(await gistTagStore.bind(` ${id.toUpperCase()} `, 'Octocat'), { gistId: id });
+    const get = `GET https://api.github.com/gists/${id}`;
+    assert.deepEqual(requests, [get]);
+    const config = await authStore.getConfig();
+    assert.equal(config.gistId, id);
+    assert.equal(config.gistSyncCursor, null);
+    assert.equal(await db.tags.get('owner/remote'), undefined);
+    assert.equal(await db.tagMeta.count(), 0);
+    assert.equal(await db.tagDirtyOutbox.count(), 1);
+
+    assert.deepEqual(await idbTagStore.syncPull(), { merged: 2, total: 2, missing: false });
+    assert.equal((await db.tags.get('owner/remote'))?.notes, 'remote');
+    assert.equal((await db.tagMeta.get('topic'))?.mtime, mtime);
+    assert.equal((await idbTagStore.syncPush()).recreated, false);
+    assert.deepEqual(requests, [get, get, get, `PATCH https://api.github.com/gists/${id}`]);
+  });
+
+  it('accepts a released v1 snapshot', async () => {
+    await resetState();
+    await storeSyntheticToken();
+    const payload: GistPayload = {
+      v: 1, exportedAt: mtime, tagMeta: {},
+      tags: { 'owner/legacy': { tags: ['alpha'], notes: '', mtime } },
+    };
+    globalThis.fetch = async () => response(200, { ...gist, files: { [file]: { content: JSON.stringify(payload) } } });
+    await gistTagStore.bind(id, 'octocat');
+    assert.equal((await authStore.getConfig()).gistId, id);
+  });
+
+  it('rejects bad IDs, missing or stale accounts and existing bindings before fetching', async () => {
+    await resetState();
+    globalThis.fetch = async () => { throw new Error('unexpected fetch'); };
+    await assert.rejects(gistTagStore.bind(id, 'octocat'), { message: GIST_NO_TOKEN });
+    await storeSyntheticToken();
+    let requests = 0;
+    globalThis.fetch = async () => { requests++; return response(200, gist); };
+    for (const candidate of ['', '   ', '../user', 'abc/def', 'abc?x=1']) {
+      await assert.rejects(gistTagStore.bind(candidate, 'octocat'), { message: GIST_ID_INVALID });
+    }
+    await assert.rejects(gistTagStore.bind(id, 'other-account'), { message: GIST_BIND_FAILED });
+    await authStore.update({ gistId: 'already-bound' });
+    await assert.rejects(gistTagStore.bind(id, 'octocat'), { message: GIST_ALREADY_BOUND });
+    assert.equal(requests, 0);
+    assert.equal((await authStore.getConfig()).gistId, 'already-bound');
+  });
+
+  it('leaves the binding and cursor untouched for inaccessible or invalid sync files', async () => {
+    await resetState();
+    await storeSyntheticToken();
+    await authStore.update({ gistSyncCursor: mtime });
+    for (const status of [403, 404, 500]) {
+      globalThis.fetch = async () => response(status);
+      await assert.rejects(gistTagStore.bind(id, 'octocat'), { message: GIST_BIND_FAILED });
+    }
+    globalThis.fetch = async () => { throw new Error('network failed'); };
+    await assert.rejects(gistTagStore.bind(id, 'octocat'), { message: GIST_BIND_FAILED });
+    const withContent = (content: string, truncated = false) => ({ ...gist, files: { [file]: { content, truncated } } });
+    for (const invalid of [
+      { ...gist, id: 'abcdef' },
+      { ...gist, owner: { login: 'other-account' } },
+      { ...gist, public: true },
+      { ...gist, truncated: true },
+      { ...gist, files: {} },
+      withContent(JSON.stringify(snapshot), true),
+      withContent('{'),
+      withContent(JSON.stringify({ ...snapshot, v: 3 })),
+      withContent(JSON.stringify({ ...snapshot, tags: [] })),
+      withContent(JSON.stringify({ ...snapshot, tags: { 'owner/repo': { tags: [] } } })),
+      withContent(JSON.stringify({ ...snapshot, tagMeta: { topic: null } })),
+    ]) {
+      globalThis.fetch = async () => response(200, invalid);
+      await assert.rejects(gistTagStore.bind(id, 'octocat'), { message: GIST_BIND_INVALID });
+    }
+    const config = await authStore.getConfig();
+    assert.equal(config.gistId, null);
+    assert.equal(config.gistSyncCursor, mtime);
+  });
+
+  it('cannot replace another binding or commit after credentials change during validation', async () => {
+    await resetState();
+    await storeSyntheticToken();
+    globalThis.fetch = async () => {
+      await authStore.update({ gistId: 'other-binding', gistSyncCursor: mtime });
+      return response(200, gist);
+    };
+    await assert.rejects(gistTagStore.bind(id, 'octocat'), { message: GIST_ALREADY_BOUND });
+    const config = await authStore.getConfig();
+    assert.equal(config.gistId, 'other-binding');
+    assert.equal(config.gistSyncCursor, mtime);
+    await authStore.update({ gistId: null });
+    globalThis.fetch = async () => {
+      await authStore.clearToken();
+      return response(200, gist);
+    };
+    await assert.rejects(gistTagStore.bind(id, 'octocat'), { message: GIST_BIND_FAILED });
+    assert.equal((await authStore.getConfig()).gistId, null);
+  });
+});
+
 describe('Gist recovery regressions', () => {
+  it('reports the missing binding on Pull without contacting GitHub', async () => {
+    await resetState();
+    await storeSyntheticToken();
+    let calls = 0;
+    globalThis.fetch = async () => { calls++; return response(404); };
+    await assert.rejects(idbTagStore.syncPull(), { message: GIST_NOT_BOUND });
+    assert.equal(calls, 0);
+  });
+
   it('push recreates a deleted remote gist even when local dirty set is empty', async () => {
     await resetState();
     await db.tags.put({

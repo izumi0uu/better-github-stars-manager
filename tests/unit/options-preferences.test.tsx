@@ -378,6 +378,52 @@ describe('Options preferences', () => {
     const githubSettings = document.querySelector('[data-testid="github-connection-settings"]');
     expect(githubSettings?.textContent).toContain(watchCopy.cachedAccountWarning('octocat'));
     expect(githubSettings?.textContent).not.toContain(watchCopy.authenticatedAs('octocat'));
+    expect(document.querySelector('#sync-gist-id')).toBeNull();
+  });
+
+  it('verifies an existing Gist for the displayed account before showing its link', async () => {
+    authMocks.getConfig.mockResolvedValue(config());
+    authMocks.hasToken.mockResolvedValue(true);
+    await renderOptions();
+
+    const input = document.querySelector<HTMLInputElement>('#sync-gist-id');
+    expect(input).not.toBeNull();
+    const button = input!.form!.querySelector('button')!;
+    expect(button.disabled).toBe(true);
+    const gistId = 'abcd0123456789ef'.repeat(2);
+    await setInputValue(input!, ` ${gistId} `);
+    const send = vi.mocked(chrome.runtime.sendMessage);
+    send.mockResolvedValueOnce({ ok: false, error: 'Cannot bind' });
+    await click(button);
+    expect(send).toHaveBeenCalledWith({ type: 'gistBind', gistId, accountLogin: 'octocat' });
+    expect(input!.form!.querySelector('[role="alert"]')).not.toBeNull();
+    expect(input!.value.trim()).toBe(gistId);
+    expect(document.querySelector('a[href^="https://gist.github.com/"]')).toBeNull();
+
+    authMocks.getConfig.mockResolvedValue(config({ gistId }));
+    send.mockResolvedValueOnce({ ok: true, data: { gistId } });
+    await click(button);
+    expect(document.querySelector('#sync-gist-id')).toBeNull();
+    expect(document.querySelector(`a[href="https://gist.github.com/octocat/${gistId}"]`)).not.toBeNull();
+    expect(send).not.toHaveBeenCalledWith({ type: 'gistPush' });
+    expect(send).not.toHaveBeenCalledWith({ type: 'gistPull' });
+  });
+
+  it('discards a pending Gist ID when the active GitHub account changes', async () => {
+    authMocks.getConfig.mockResolvedValue(config());
+    authMocks.hasToken.mockResolvedValue(true);
+    await renderOptions();
+    const input = document.querySelector<HTMLInputElement>('#sync-gist-id');
+    expect(input).not.toBeNull();
+    await setInputValue(input!, 'abcdef');
+    const next = config({ username: 'octo-two' });
+    authMocks.getConfig.mockResolvedValue(next);
+    await act(async () => {
+      for (const listener of storageListeners) {
+        listener({ gsm_config: { oldValue: config(), newValue: next } }, 'local');
+      }
+    });
+    expect(document.querySelector<HTMLInputElement>('#sync-gist-id')?.value).toBe('');
   });
 
   it('loads Agent storage independently and clears only the re-fetchable tool cache', async () => {

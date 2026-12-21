@@ -16,6 +16,7 @@ export type BackgroundMessages = {
   rescanSummary: (tombstoned: number, revived: number) => string;
   pushingTags: string;
   pullingTags: string;
+  gistBindDone: string;
   gistPushDone: (count: number) => string;
   gistPushRecreated: string;
   gistPushNoChanges: string;
@@ -53,6 +54,7 @@ export const enBackgroundMessages: BackgroundMessages = {
   rescanSummary: (tombstoned, revived) => `Rescan: ${tombstoned} removed from live set, ${revived} restored`,
   pushingTags: "Uploading tag snapshot to Gist…",
   pullingTags: "Pulling tags from Gist…",
+  gistBindDone: "Backup verified. No changes were uploaded.",
   gistPushDone: (count) => `Pushed ${count} changed tag records to Gist`,
   gistPushRecreated:
     "Created a new sync Gist and uploaded your tag snapshot",
@@ -60,7 +62,7 @@ export const enBackgroundMessages: BackgroundMessages = {
   gistPullDone: (merged, total) =>
     `Pulled ${merged} updates from ${total} remote tag records`,
   gistPullMissing:
-    "The linked sync Gist was missing; the app unbound it on this device. Push to create a new one.",
+    "The linked Gist was missing and has been unlinked. Link another backup in Options or use Push to create one.",
   watchStatusUnavailable: "Watch status is unavailable.",
   watchInboxQueryInvalid: "Invalid Watch inbox query.",
   watchInboxUnavailable: "Watch inbox is unavailable.",
@@ -107,13 +109,14 @@ export const zhBackgroundMessages: BackgroundMessages = {
   rescanSummary: (tombstoned, revived) => `重扫结果：移出已取消 Star ${tombstoned} 个，恢复 ${revived} 个`,
   pushingTags: "正在把标签快照上传到 Gist…",
   pullingTags: "正在从 Gist 拉取标签…",
+  gistBindDone: "备份验证成功，未上传本地数据。",
   gistPushDone: (count) => `已向 Gist 推送 ${count} 条变更标签记录`,
   gistPushRecreated: "已创建新的同步 Gist，并上传当前标签快照",
   gistPushNoChanges: "没有需要推送的本地标签变更",
   gistPullDone: (merged, total) =>
     `已从 ${total} 条远端标签记录中合并 ${merged} 条更新`,
   gistPullMissing:
-    "已绑定的同步 Gist 不见了；本设备已解绑。你可以点 Push 重新创建。",
+    "找不到原来的 Gist，已解绑。请在选项页绑定其他备份，或用 Push 创建新备份。",
   watchStatusUnavailable: "Watch 状态暂时不可用。",
   watchInboxQueryInvalid: "Watch 收件箱查询无效。",
   watchInboxUnavailable: "Watch 收件箱暂时不可用。",

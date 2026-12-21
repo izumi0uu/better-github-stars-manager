@@ -133,6 +133,9 @@ export type OptionsMessages = {
   gistBoundPrefix: string;
   gistBoundSuffix: string;
   gistEmpty: string;
+  gistIdLabel: string;
+  gistIdHint: string;
+  gistBind: string;
   gistOpenLink: string;
 };
 
@@ -299,12 +302,15 @@ export const enOptionsMessages: OptionsMessages = {
   tokenScopesWarning: "GitHub shows the token once. Keep it private.",
   languageLabel: "Language",
   gistHeading: "3. Gist sync",
-  gistBoundPrefix: "Bound to gist",
+  gistBoundPrefix: "Linked Gist",
   gistBoundSuffix:
-    "Tags sync to and from this gist. If the same repo is edited in two places, the newer change wins.",
+    "Choose Gist → Pull on your Stars page before using Push. Pull merges changes and keeps the newer edits.",
   gistEmpty:
-    "No gist yet. One is created automatically on your first tag push.",
-  gistOpenLink: "Open this gist on GitHub Gist",
+    "No Gist is linked on this device. Your first Push will create a new backup.",
+  gistIdLabel: "Existing Gist ID",
+  gistIdHint: "Paste the ID from the end of your secret Gist’s URL. Linking won’t sync any data.",
+  gistBind: "Verify & link",
+  gistOpenLink: "Open Gist on GitHub",
 };
 
 export const zhOptionsMessages: OptionsMessages = {
@@ -469,9 +475,12 @@ export const zhOptionsMessages: OptionsMessages = {
   tokenScopesWarning: "GitHub 只显示一次 Token，请妥善保管。",
   languageLabel: "语言",
   gistHeading: "3. Gist 同步",
-  gistBoundPrefix: "已绑定 gist",
+  gistBoundPrefix: "已绑定 Gist",
   gistBoundSuffix:
-    "标签会与该 gist 双向同步；如果同一仓库在两处被改动，较新的改动会生效。",
-  gistEmpty: "尚未创建 gist。首次推送标签时会自动创建。",
-  gistOpenLink: "在 GitHub 打开这个 gist",
+    "推送前，请先在 Stars 页选择 Gist → Pull 拉取备份。合并时会保留较新的修改。",
+  gistEmpty: "这台设备尚未绑定 Gist。首次 Push 会创建新备份。",
+  gistIdLabel: "已有 Gist ID",
+  gistIdHint: "要恢复备份，请粘贴 Secret Gist 网址末尾的 ID。绑定时只验证备份，不会同步数据。",
+  gistBind: "验证并绑定",
+  gistOpenLink: "在 GitHub 打开该 Gist",
 };

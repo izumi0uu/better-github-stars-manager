@@ -53,6 +53,11 @@ export const GH_BAD_SHAPE = 'GH_BAD_SHAPE';
 
 // Gist codes (thrown by gist-tag-store.ts).
 export const GIST_NO_TOKEN = 'GIST_NO_TOKEN';
+export const GIST_ID_INVALID = 'GIST_ID_INVALID';
+export const GIST_BIND_FAILED = 'GIST_BIND_FAILED';
+export const GIST_BIND_INVALID = 'GIST_BIND_INVALID';
+export const GIST_ALREADY_BOUND = 'GIST_ALREADY_BOUND';
+export const GIST_NOT_BOUND = 'GIST_NOT_BOUND';
 export const GIST_CREATE_FAILED = 'GIST_CREATE_FAILED';
 export const GIST_PUSH_FAILED = 'GIST_PUSH_FAILED';
 export const GIST_PULL_FAILED = 'GIST_PULL_FAILED';
@@ -110,6 +115,11 @@ export function translateError(e: unknown, m: MessageCatalog): string {
 
   // Gist codes.
   if (raw === GIST_NO_TOKEN) return m.errors.gistNoToken;
+  if (raw === GIST_ID_INVALID) return m.errors.gistIdInvalid;
+  if (raw === GIST_BIND_FAILED) return m.errors.gistBindFailed;
+  if (raw === GIST_BIND_INVALID) return m.errors.gistBindInvalid;
+  if (raw === GIST_ALREADY_BOUND) return m.errors.gistAlreadyBound;
+  if (raw === GIST_NOT_BOUND) return m.errors.gistNotBound;
   if (raw === GIST_CREATE_FAILED) return m.errors.gistCreateFailed;
   if (raw === GIST_PUSH_FAILED) return m.errors.gistPushFailed;
   if (raw === GIST_PULL_FAILED) return m.errors.gistPullFailed;

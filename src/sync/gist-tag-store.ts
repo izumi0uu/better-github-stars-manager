@@ -8,7 +8,17 @@ import {
   snapshotTagDirtyOutbox,
   type DirtySnapshot,
 } from '@/storage/idb-tag-store';
-import { GIST_NO_TOKEN, GIST_CREATE_FAILED, GIST_PUSH_FAILED, GIST_PULL_FAILED } from '@/api/errors';
+import {
+  GIST_ALREADY_BOUND,
+  GIST_BIND_FAILED,
+  GIST_BIND_INVALID,
+  GIST_CREATE_FAILED,
+  GIST_ID_INVALID,
+  GIST_NO_TOKEN,
+  GIST_NOT_BOUND,
+  GIST_PULL_FAILED,
+  GIST_PUSH_FAILED,
+} from '@/api/errors';
 import { normalizeStoredTag, type LegacyTagRow } from '@/storage/tag-shape';
 import { canonicalTagKey, preferredCanonicalTagMeta } from '@/tags/tag-model';
 
@@ -24,6 +34,35 @@ import { canonicalTagKey, preferredCanonicalTagMeta } from '@/tags/tag-model';
 
 const GIST_FILENAME = 'better-github-stars-manager-tags.json';
 const GIST_DESC = 'Better GitHub Stars Manager — tag sync (do not edit)';
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function isSyncGist(body: unknown, id: string, accountLogin: string): boolean {
+  if (!isRecord(body) || body.id !== id || body.public !== false || body.truncated || !isRecord(body.files)) return false;
+  if (!isRecord(body.owner) || typeof body.owner.login !== 'string' ||
+      body.owner.login.toLowerCase() !== accountLogin) return false;
+  const file = body.files[GIST_FILENAME];
+  if (!isRecord(file) || file.truncated || typeof file.content !== 'string') return false;
+  let payload: unknown;
+  try {
+    payload = JSON.parse(file.content);
+  } catch {
+    return false;
+  }
+  if (!isRecord(payload) || typeof payload.exportedAt !== 'string' ||
+      !isRecord(payload.tags) || !isRecord(payload.tagMeta)) return false;
+  const version = payload.v;
+  if (version !== 1 && version !== 2) return false;
+  return Object.entries(payload.tags).every(([name, row]) =>
+    /^[^/\s]+\/[^/\s]+$/.test(name) && isGistTagRow(row, version)) &&
+    Object.entries(payload.tagMeta).every(([name, meta]) =>
+      name.trim() && isRecord(meta) && !('name' in meta) && typeof meta.mtime === 'string' &&
+      (meta.color === null || typeof meta.color === 'string') &&
+      (meta.dimension === null || typeof meta.dimension === 'string') &&
+      (meta.excluded === undefined || typeof meta.excluded === 'boolean'));
+}
 
 async function gistHeaders(credential: GitHubCredentialSnapshot): Promise<HeadersInit> {
   if (!credential.mainToken) throw new Error(GIST_NO_TOKEN);
@@ -135,6 +174,38 @@ async function buildPayload(onProgress?: CountProgressCallback): Promise<{ paylo
 }
 
 export const gistTagStore = {
+  /** Validate the destination of future full-snapshot writes without importing or publishing any tags. */
+  async bind(id: string, accountLogin: string): Promise<{ gistId: string }> {
+    const gistId = typeof id === 'string' ? id.trim().toLowerCase() : '';
+    if (!/^[a-f0-9]{1,64}$/.test(gistId)) throw new Error(GIST_ID_INVALID);
+    const credential = await authStore.getGitHubCredentialSnapshot();
+    if (!credential.mainToken) throw new Error(GIST_NO_TOKEN);
+    if (!credential.accountLogin || typeof accountLogin !== 'string' ||
+        accountLogin.trim().toLowerCase() !== credential.accountLogin) throw new Error(GIST_BIND_FAILED);
+    if ((await authStore.getConfig()).gistId) throw new Error(GIST_ALREADY_BOUND);
+
+    let body: unknown;
+    try {
+      const res = await fetch(`https://api.github.com/gists/${gistId}`, {
+        headers: await gistHeaders(credential),
+        cache: 'no-store',
+        redirect: 'error',
+      });
+      if (!res.ok) throw new Error(GIST_BIND_FAILED);
+      body = await res.json();
+    } catch {
+      throw new Error(GIST_BIND_FAILED);
+    }
+    if (!isSyncGist(body, gistId, credential.accountLogin)) throw new Error(GIST_BIND_INVALID);
+    try {
+      await authStore.bindGistIfUnbound(credential, gistId);
+    } catch (error) {
+      if (error instanceof Error && error.message === GIST_ALREADY_BOUND) throw error;
+      throw new Error(GIST_BIND_FAILED);
+    }
+    return { gistId };
+  },
+
   /**
    * Push: write the full local snapshot to the gist. Clears the dirty set after.
    * (Full-snapshot push is simpler than diffing and the payload is ~600KB < 1MB.)
@@ -186,10 +257,7 @@ export const gistTagStore = {
   async pull(onProgress?: CountProgressCallback): Promise<PullResult> {
     const credential = await authStore.getGitHubCredentialSnapshot();
     const cfg = await authStore.getConfig();
-    if (!cfg.gistId) {
-      // No gist yet — nothing to pull. (First device to sync pushes first.)
-      return { merged: 0, total: 0, missing: false };
-    }
+    if (!cfg.gistId) throw new Error(GIST_NOT_BOUND);
     const { payload: remote, missing } = await readGist(credential, cfg.gistId);
     if (!remote) return { merged: 0, total: 0, missing };
     const total = Object.keys(remote.tags).length + Object.keys(remote.tagMeta).length;
@@ -261,27 +329,26 @@ export const gistTagStore = {
   },
 };
 
+function isGistTagRow(row: unknown, version: GistPayload['v']): boolean {
+  if (!isRecord(row) || typeof row.notes !== 'string' ||
+      typeof row.mtime !== 'string' || (row.favorite !== undefined && typeof row.favorite !== 'boolean') ||
+      (row.gh_list_id !== undefined && row.gh_list_id !== null && typeof row.gh_list_id !== 'number')) {
+    return false;
+  }
+  if (version === 1) return !('full_name' in row) && isStringArray(row.tags);
+  return isStringArray(row.manualTags) && isStringArray(row.autoTags) &&
+    isStringArray(row.dismissedAutoTags) && typeof row.manualTagsMtime === 'string' &&
+    typeof row.autoTagsMtime === 'string' && typeof row.dismissedAutoTagsMtime === 'string';
+}
+
 function normalizeGistTag(
   full_name: string,
   remoteTag: GistPayloadV1['tags'][string] | GistPayloadV2['tags'][string],
   version: GistPayload['v'],
 ): Tag | null {
   if (version === 1) return normalizeStoredTag({ full_name, ...remoteTag });
-  const row = remoteTag as Partial<GistPayloadV2['tags'][string]>;
-  if (!isStringArray(row.manualTags)) return null;
-  if (!isStringArray(row.autoTags)) return null;
-  if (!isStringArray(row.dismissedAutoTags)) return null;
-  if (
-    typeof row.manualTagsMtime !== 'string' ||
-    typeof row.autoTagsMtime !== 'string' ||
-    typeof row.dismissedAutoTagsMtime !== 'string' ||
-    typeof row.notes !== 'string' ||
-    typeof row.mtime !== 'string' ||
-    (row.favorite !== undefined && typeof row.favorite !== 'boolean') ||
-    (row.gh_list_id !== undefined && row.gh_list_id !== null && typeof row.gh_list_id !== 'number')
-  ) {
-    return null;
-  }
+  if (!isGistTagRow(remoteTag, version)) return null;
+  const row = remoteTag as GistPayloadV2['tags'][string];
   return normalizeStoredTag({
     full_name,
     manualTags: row.manualTags,

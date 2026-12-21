@@ -5,7 +5,7 @@ import type {
   GitHubCredentialStatus,
 } from "@/types";
 import { encrypt, decrypt } from "./crypto";
-import { TOKEN_EMPTY } from "@/api/errors";
+import { GIST_ALREADY_BOUND, TOKEN_EMPTY } from "@/api/errors";
 import { probeTokenCapabilities } from "./token-probe";
 import {
   normalizeOnboardingStage,
@@ -775,6 +775,13 @@ export const authStore = {
     });
   },
 
+  async bindGistIfUnbound(snapshot: GitHubCredentialSnapshot, gistId: string): Promise<void> {
+    await mutateStoredConfig((current) => {
+      assertMainCredential(current, snapshot);
+      if (current.gistId) throw new Error(GIST_ALREADY_BOUND);
+      return { ...current, gistId, gistSyncCursor: null };
+    });
+  },
 
   /** The decrypted AI service API key, or null. Held only in memory. */
   async getAgentApiKey(): Promise<string | null> {
