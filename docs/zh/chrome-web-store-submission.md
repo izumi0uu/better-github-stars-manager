@@ -138,9 +138,11 @@ Dashboard 中的素材是否存在、顺序、locale 分配、审核状态和公
 
 ### 可选的自定义 AI 服务主机
 
-由于安装时不知道自定义兼容服务的地址，manifest 将 `https://*/*`、`http://localhost/*` 和 `http://127.0.0.1/*` 声明为可选主机权限。其中 `https://*/*` 用于连接用户配置的任意 HTTPS 兼容服务。Options 只有在用户明确点击 **Allow access** 后才会请求访问。
+由于安装时不知道自定义兼容服务的地址，manifest 将 `https://*/*`、`http://localhost/*` 和 `http://127.0.0.1/*` 声明为可选主机权限。其中 `https://*/*` 用于连接用户配置的任意 HTTPS 兼容服务。
 
-Chrome 的权限匹配模式可能覆盖某个协议和主机名下的所有端口。扩展会另外把凭据和请求绑定到精确的规范化地址，包括端口。拒绝可选访问后，扩展不会发起 Provider 请求。
+如果自定义服务使用浏览器已授权的主机，例如内置服务的主机，就无需额外授予主机权限。对于尚未授权的主机，只有在用户点击 **允许访问** 时，Options 才会请求访问。如果用户拒绝，Cubby 不会向该主机发送请求。
+
+Chrome 的权限匹配模式可能覆盖同一协议和主机名下的所有端口。API 密钥和数据共享授权只适用于所选服务及其精确来源（协议、主机名和端口）。Cubby 只向该来源发送请求。
 
 Google 在 [Declare permissions](https://developer.chrome.com/docs/extensions/develop/concepts/declare-permissions) 中解释了必需和可选的主机访问权限。Dashboard 权限说明必须明确解释 `https://*/*` 的用途，最终 ZIP 的 manifest 也必须与这些文档化的模式一致。
 
@@ -204,8 +206,8 @@ repo,gist,notifications,read:user
 8. 打开 **Following Radar**，确认存在 `read:user` 时可以加载；如需测试缺少该能力的行为，请单独执行负向测试；
 9. 使用 **Push** 和 **Pull** 检查专用 Secret Gist 同步流程；
 10. 在 Options 中选择 AI 服务，确认折叠提示显示选定服务和精确地址；
-11. 输入 Test instructions 中的模型和专用 AI 服务 Key，运行 **Test connection**；
-12. 对自定义兼容地址点击 **Allow access**，并确认拒绝访问后不会发起请求；
+11. 同意向所选服务和来源共享数据，输入 Test instructions 中的模型和专用 AI 服务 Key，运行 **Test connection**。
+12. 为自定义服务填写已授权的内置服务地址，确认浏览器不会再次请求主机权限。再换用尚未授权的主机，点击 **允许访问** 后拒绝授权，确认 Cubby 未向该主机发送请求。
 13. 让 Cubby 执行一次普通且有界的标签修改，确认只应用提示词授权且有本地证据支持的变化；
 14. 在一次 turn 提交后重新加载页面，确认对话仍然可用。只有出现可见的可重试失败后才测试 **Retry**；
 15. 在 Options 中清除可重新获取的工具缓存，确认最终答案和对话历史仍保留；

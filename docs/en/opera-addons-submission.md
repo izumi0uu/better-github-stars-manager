@@ -190,6 +190,10 @@ Review the exact packaged manifest against the approved Opera target. The shared
 - `https://api.minimax.cn/*` for MiniMax (China) and `https://api.minimax.io/*` for MiniMax (Global), both required
 - optional `https://*/*` and loopback hosts for user-configured compatible Providers
 
+A custom service on an already authorized host, such as a built-in service’s host, needs no additional browser host permission. For other hosts, Options requests access only when the user selects **Allow access**. If the user declines, Cubby sends no requests to that host.
+
+The API key and data-sharing consent remain bound to the selected provider and exact origin (scheme, hostname, and port). Cubby sends requests only to that origin.
+
 For every permission:
 
 - identify the visible feature that requires it

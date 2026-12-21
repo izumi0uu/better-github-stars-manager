@@ -91,7 +91,7 @@ Edge 构建只请求上面列出的 scopes。不使用对应可选功能时，�
 - 选择 DeepSeek 时连接 `https://api.deepseek.com/*`。
 - 选择 MiniMax（中国站）时连接 `https://api.minimax.cn/*`。
 - 选择 MiniMax（国际站）时连接 `https://api.minimax.io/*`。
-- 你输入并明确允许的自定义 OpenAI 兼容 HTTPS 地址，或 HTTP loopback 地址。
+- 你配置并同意与之共享数据的自定义 OpenAI 兼容 HTTPS 地址或 HTTP 回环地址。
 
 GitHub 和 Provider 请求从 Microsoft Edge 直接发送到这些服务，不经过开发者代理。分析 SDK、广告网络、跟踪服务、开发者代理和开发者服务器都不会收到扩展数据。
 
@@ -123,9 +123,11 @@ Edge 安装包使用：
 - `https://github.com/*`：在 GitHub 页面挂载产品界面；
 - `https://api.github.com/*`：提供需要认证的 GitHub 功能；
 - `https://api.openai.com/*`、`https://openrouter.ai/*`、`https://api.anthropic.com/*`、`https://api.deepseek.com/*`、`https://api.minimax.cn/*`、`https://api.minimax.io/*` 是内置 AI 服务的必需主机权限。
-- `https://*/*`、`http://localhost/*`、`http://127.0.0.1/*`：作为可选主机权限，用于用户配置的自定义兼容地址；Options 只有在用户明确点击 **Allow access** 后才会请求访问，凭据和请求都绑定到精确的规范化服务地址（包括端口）。
+- `https://*/*`、`http://localhost/*`、`http://127.0.0.1/*` 是自定义兼容服务的可选主机权限。
 
-拒绝可选访问后，扩展不会发起 Provider 请求。
+如果自定义服务使用 Edge 已授权的主机，例如内置服务的主机，就无需额外授予主机权限。对于尚未授权的主机，只有在你点击 **允许访问** 时，Options 才会请求可选主机权限。如果你拒绝，Cubby 不会向该主机发送请求。
+
+API 密钥和数据共享授权只适用于所选服务及其精确来源（协议、主机名和端口）。Cubby 只向该来源发送请求。
 
 ## 诊断和发布证据
 

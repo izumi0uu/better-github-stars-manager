@@ -113,13 +113,13 @@ Depending on the features you choose, the extension connects directly to:
 - `https://api.deepseek.com/*` when DeepSeek is selected
 - `https://api.minimax.cn/*` when MiniMax (China) is selected
 - `https://api.minimax.io/*` when MiniMax (Global) is selected
-- a custom OpenAI-compatible HTTPS origin, or HTTP loopback origin, that you enter and explicitly allow
+- a custom OpenAI-compatible HTTPS origin, or HTTP loopback origin, that you configure and approve for data sharing
 
 Provider and GitHub requests do not pass through a developer-operated proxy.
 
 ## Cubby data sharing
 
-Options shows a collapsed informational summary naming the selected provider and exact canonical origin. This notice does not grant host permission or block built-in Provider use.
+Options shows a collapsed summary naming the selected provider and exact canonical origin. Viewing it grants neither host access nor consent to share data.
 
 Cubby runs only after you complete the explicit disclosure action that records the versioned acceptance of the selected provider and exact origin. On Firefox, the same action first requests the optional `personalCommunications` data permission, and acceptance is recorded only when the browser grants it. Declining or revoking that permission disables only the dependent Cubby AI request; Stars, sync, Watch, Radar, local organization, and GitHub API features remain usable.
 
@@ -156,9 +156,13 @@ No analytics software development kit, ad network, tracking service, developer p
 
 ## Host permissions
 
-The manifest requires host access for GitHub pages, the GitHub API, OpenAI, OpenRouter, Anthropic, DeepSeek, and both MiniMax sites. Custom compatible services use optional host permissions.
+The manifest requires host access for GitHub pages, the GitHub API, OpenAI, OpenRouter, Anthropic, DeepSeek, and both MiniMax sites.
 
-A host match pattern may cover every port for a scheme and hostname. The extension separately binds credentials and requests to the exact configured canonical origin, including its port. Chromium-based browsers document the required and optional access distinction in [Declare permissions](https://developer.chrome.com/docs/extensions/develop/concepts/declare-permissions); Firefox exposes the same distinction through its optional-permissions API.
+If a custom service uses a host the browser already allows, such as a built-in service’s host, you need no additional host permission. For other hosts, Options requests optional access only when you select **Allow access**. If you decline, Cubby sends no requests to that host.
+
+A host permission may cover every port for a scheme and hostname. Cubby binds your API key and data-sharing consent to the selected provider and exact origin (scheme, hostname, and port). Requests go only to that origin.
+
+Chromium-based browsers document required and optional access in [Declare permissions](https://developer.chrome.com/docs/extensions/develop/concepts/declare-permissions). Firefox exposes the same distinction through its optional-permissions API.
 
 ## Diagnostics boundary
 

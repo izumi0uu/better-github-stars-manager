@@ -138,9 +138,11 @@ These required permissions cover MiniMax (China) and MiniMax (Global), respectiv
 
 ### Optional custom AI-service hosts
 
-The manifest declares `https://*/*`, `http://localhost/*`, and `http://127.0.0.1/*` as optional host permissions because a custom compatible origin is not known at install time. The broad HTTPS pattern lets the extension connect to an arbitrary HTTPS-compatible service configured by the user. Options requests access only after an explicit **Allow access** action.
+The manifest declares `https://*/*`, `http://localhost/*`, and `http://127.0.0.1/*` as optional host permissions because a custom compatible origin is not known at install time. The broad HTTPS pattern lets the extension connect to an arbitrary HTTPS-compatible service configured by the user.
 
-Chrome's permission pattern may cover every port for a scheme and hostname. The extension separately binds the credential and request to the exact canonical origin, including its port. Denied optional access makes no Provider request.
+A custom service on an already authorized host, such as a built-in service’s host, needs no additional browser host permission. For other hosts, Options requests access only when the user selects **Allow access**. If the user declines, Cubby sends no requests to that host.
+
+Chrome's permission pattern may cover every port for a scheme and hostname. The API key and data-sharing consent remain bound to the selected provider and exact origin (scheme, hostname, and port). Cubby sends requests only to that origin.
 
 Google explains required and optional host access in [Declare permissions](https://developer.chrome.com/docs/extensions/develop/concepts/declare-permissions). The Dashboard justification must explicitly explain the `https://*/*` scope, and the final ZIP manifest must match these documented patterns.
 
@@ -205,8 +207,8 @@ Use these reviewer steps after private credentials are available:
 8. Open **Following Radar** and confirm it loads when `read:user` is present; remove that capability only in a separate negative test if needed.
 9. Use **Push** and **Pull** to verify the dedicated secret Gist sync path.
 10. In Options, select the AI service and confirm the collapsed notice shows the selected service and exact origin.
-11. Enter the model and dedicated AI-service key from Dashboard Test Instructions, then run **Test connection**.
-12. For a custom compatible origin, use **Allow access** and verify that denying access sends no request.
+11. Accept data sharing for that service and origin, enter the model and dedicated AI-service key from Dashboard Test Instructions, then run **Test connection**.
+12. Configure a custom service on an already authorized built-in host and confirm there is no new host permission prompt. Switch to a host the browser has yet to authorize, select **Allow access**, and decline. Confirm Cubby sends no requests to that host.
 13. Ask Cubby for one ordinary bounded tag change and confirm only the prompt-authorized, locally evidenced change is applied.
 14. Reload after a committed turn and confirm the conversation remains available. Exercise **Retry** only after a visible retryable failure.
 15. Clear the re-fetchable tool cache in Options and confirm final answers and conversation history remain.

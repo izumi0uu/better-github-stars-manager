@@ -170,7 +170,7 @@ Use a new Edge profile and synthetic or dedicated review data. On the exact full
 6. Open Following Radar and verify the `read:user` capability path.
 7. Use **Push** and **Pull** to verify the dedicated secret Gist sync path.
 8. In Options, select the AI service and confirm the disclosure names the selected service and exact origin. Complete the explicit consent action, enter the model and dedicated AI-service key, and run **Test connection**.
-9. For a custom compatible origin, use **Allow access** and verify that denying access sends no request.
+9. Configure a custom service on an already authorized built-in host and confirm there is no new host permission prompt. Switch to a host the browser has yet to authorize, select **Allow access**, and decline. Confirm Cubby sends no requests to that host.
 10. Ask Cubby for one ordinary bounded tag change and confirm only the prompt-authorized, locally evidenced change is applied.
 11. Reload after a committed turn and confirm the conversation remains available. Exercise **Retry** only after a visible retryable failure.
 12. Open Cubby on two GitHub pages and start full-library Organize on one page. Confirm the second page is read-only until the owner disconnects and you explicitly choose **Take control**. Select suggestions in Review, choose **Apply**, and confirm both pages converge on the terminal receipt.
@@ -192,7 +192,11 @@ Organize GitHub starred repositories inside GitHub with local search, filters, t
 - `https://github.com/*`: mounts the Stars manager and repository tag chip on GitHub pages.
 - `https://api.github.com/*`: verifies the Classic PAT and serves Stars, Watch, Notifications, Following, bounded public-code search, and Gist sync paths.
 - `https://api.openai.com/*`, `https://openrouter.ai/*`, `https://api.anthropic.com/*`, `https://api.deepseek.com/*`, `https://api.minimax.cn/*`, and `https://api.minimax.io/*` let users test the connection and run Cubby directly with the selected service.
-- Optional custom AI-service hosts (`https://*/*`, `http://localhost/*`, `http://127.0.0.1/*`): connect to a custom compatible origin that is not known at install time. Options requests access only after an explicit **Allow access** action, and the credential and request remain bound to the exact configured canonical origin, including its port. Denied optional access makes no Provider request.
+- Optional host permissions (`https://*/*`, `http://localhost/*`, `http://127.0.0.1/*`) cover custom compatible services whose addresses are unknown at install time.
+
+A custom service on an already authorized host, such as a built-in service’s host, needs no additional browser host permission. For other hosts, Options requests access only when the user selects **Allow access**. If the user declines, Cubby sends no requests to that host.
+
+The API key and data-sharing consent remain bound to the selected provider and exact origin (scheme, hostname, and port). Cubby sends requests only to that origin.
 
 ### Remote code
 

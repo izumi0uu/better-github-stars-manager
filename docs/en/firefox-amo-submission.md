@@ -221,7 +221,11 @@ These required permissions cover MiniMax (China) and MiniMax (Global), respectiv
 
 ### Optional custom AI-service hosts
 
-`https://*/*`, `http://localhost/*`, and `http://127.0.0.1/*` are optional host permissions because a custom compatible origin is not known at install time. Options requests access only after an explicit **Allow access** action, and the credential and request remain bound to the exact configured canonical origin, including its port. Denied optional access makes no Provider request.
+`https://*/*`, `http://localhost/*`, and `http://127.0.0.1/*` are optional host permissions because a custom compatible origin is not known at install time.
+
+A custom service on an already authorized host, such as a built-in service’s host, needs no additional browser host permission. For other hosts, Options requests access only when the user selects **Allow access**. If the user declines, Cubby sends no requests to that host.
+
+The API key and data-sharing consent remain bound to the selected provider and exact origin (scheme, hostname, and port). Cubby sends requests only to that origin.
 
 ### Data-collection permissions
 
@@ -261,7 +265,7 @@ repo,gist,notifications,read:user
 7. In Options, select the AI service, confirm the disclosure names the selected service and exact origin, then click the explicit consent action. On Firefox this first prompts for the optional `personalCommunications` data permission; confirm the prompt names only that category.
 8. Enter the model and dedicated AI-service key from reviewer notes, run **Test connection**, and confirm a bounded Cubby task uses only the selected provider.
 9. Negative consent: in a fresh profile, deny the `personalCommunications` prompt. Confirm Stars, sync, Watch, Radar, and local organization remain usable, no Provider request is sent, and no disclosure acceptance is recorded.
-10. For a custom compatible origin, use **Allow access** (a host permission, separate from the data permission) and verify that denying access sends no request.
+10. Test host access separately from the data permission. Configure a custom service on an already authorized built-in host and confirm there is no new host permission prompt. Switch to a host the browser has yet to authorize, select **Allow access**, and decline. Confirm Cubby sends no requests to that host.
 11. Ask Cubby for one ordinary bounded tag change and confirm only the prompt-authorized, locally evidenced change is applied.
 12. Reload after a committed turn and confirm the conversation remains available. Exercise **Retry** only after a visible retryable failure.
 13. Clear the re-fetchable tool cache in Options and confirm final answers and conversation history remain.

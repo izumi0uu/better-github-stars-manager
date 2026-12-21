@@ -219,7 +219,7 @@ export const enOptionsMessages: OptionsMessages = {
   agentDisclosureBuiltInAccess:
     "This service is covered by the extension's built-in browser access.",
   agentDisclosureCustomAccess:
-    "Custom services also require separate browser access.",
+    "If the browser already allows access to this host, no additional host permission is needed.",
   agentDisclosureAccept: "Accept data sharing",
   agentDisclosureAccepting: "Requesting permission…",
   agentDisclosureAccepted: "Data sharing accepted",
@@ -403,7 +403,7 @@ export const zhOptionsMessages: OptionsMessages = {
   agentDisclosureBuiltInAccess:
     "此服务已包含在扩展内置的浏览器访问范围中。",
   agentDisclosureCustomAccess:
-    "自定义服务还需要单独允许浏览器访问。",
+    "如果浏览器已允许访问此主机，就无需再次授予主机权限。",
   agentDisclosureAccept: "接受数据共享",
   agentDisclosureAccepting: "正在请求权限…",
   agentDisclosureAccepted: "已接受数据共享",

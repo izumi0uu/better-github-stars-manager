@@ -116,13 +116,13 @@ Cubby 在本地 IndexedDB 中最多保留一条最近完成或取消的 Organize
 - 选择 DeepSeek 时连接 `https://api.deepseek.com/*`。
 - 选择 MiniMax（中国站）时连接 `https://api.minimax.cn/*`。
 - 选择 MiniMax（国际站）时连接 `https://api.minimax.io/*`。
-- 你输入并明确允许的自定义 OpenAI 兼容 HTTPS 地址，或 HTTP loopback 地址。
+- 你配置并同意与之共享数据的自定义 OpenAI 兼容 HTTPS 地址或 HTTP 回环地址。
 
 Provider 请求和 GitHub 请求不会经过开发者运营的代理。
 
 ## Cubby 数据共享
 
-Options 会显示一个折叠的信息摘要，其中写明选定的 Provider 和精确的规范化服务地址。这个提示不会自动授予主机权限，也不会阻止内置 Provider。
+Options 会显示一个折叠的摘要，列出所选服务和精确的规范化服务地址。查看摘要不会授予主机权限，也不代表你同意共享数据。
 
 Cubby 只在你完成记录选定 Provider 和精确服务地址的版本化接受的明确披露操作后才会运行。在 Firefox 上，同一个操作会先请求可选的 `personalCommunications` 数据权限，并且只在浏览器授予后才记录接受。拒绝或撤销该权限只会禁用依赖它的 Cubby AI 请求；Stars、同步、Watch、Radar、本地整理和 GitHub API 功能仍然可用。
 
@@ -159,9 +159,13 @@ GitHub 只会收到请求功能所需的数据：
 
 ## 主机权限
 
-manifest 声明的必需主机权限涵盖 GitHub 页面、GitHub API、OpenAI、OpenRouter、Anthropic、DeepSeek 和 MiniMax 两个站点。自定义兼容服务使用可选主机权限。
+manifest 声明的必需主机权限涵盖 GitHub 页面、GitHub API、OpenAI、OpenRouter、Anthropic、DeepSeek 和 MiniMax 两个站点。
 
-主机匹配模式可能覆盖某个协议和主机名下的所有端口。扩展会另外把凭据和请求绑定到精确的规范化服务地址，包括端口。基于 Chromium 的浏览器对必需和可选访问权限的区分见 [Declare permissions](https://developer.chrome.com/docs/extensions/develop/concepts/declare-permissions)；Firefox 通过其可选权限 API 提供同样的区分。
+如果自定义服务使用浏览器已授权的主机，例如内置服务的主机，就无需额外授予主机权限。对于尚未授权的主机，只有在你点击 **允许访问** 时，Options 才会请求可选主机权限。如果你拒绝，Cubby 不会向该主机发送请求。
+
+主机权限可能覆盖同一协议和主机名下的所有端口。API 密钥和数据共享授权只适用于所选服务及其精确来源（协议、主机名和端口）。Cubby 只向该来源发送请求。
+
+基于 Chromium 的浏览器对必需和可选访问权限的区分见 [Declare permissions](https://developer.chrome.com/docs/extensions/develop/concepts/declare-permissions)。Firefox 通过其可选权限 API 提供同样的区分。
 
 ## 诊断边界
 

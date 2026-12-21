@@ -91,7 +91,7 @@ The packaged Edge manifest permits only:
 - `https://api.deepseek.com/*` when DeepSeek is selected
 - `https://api.minimax.cn/*` when MiniMax (China) is selected
 - `https://api.minimax.io/*` when MiniMax (Global) is selected
-- a custom OpenAI-compatible HTTPS origin, or HTTP loopback origin, that you enter and explicitly allow
+- a custom OpenAI-compatible HTTPS origin, or HTTP loopback origin, that you configure and approve for data sharing
 
 GitHub and Provider requests go directly from Microsoft Edge to those services. They do not pass through a developer proxy. No analytics SDK, advertising network, tracking service, developer proxy, or developer server receives extension data.
 
@@ -123,9 +123,11 @@ The Edge package uses:
 - `https://github.com/*` to mount product surfaces on GitHub pages
 - `https://api.github.com/*` for authenticated GitHub features
 - `https://api.openai.com/*`, `https://openrouter.ai/*`, `https://api.anthropic.com/*`, `https://api.deepseek.com/*`, `https://api.minimax.cn/*`, and `https://api.minimax.io/*` as required hosts for built-in AI services
-- `https://*/*`, `http://localhost/*`, and `http://127.0.0.1/*` as optional host permissions for a user-configured custom compatible origin; Options requests access only after an explicit **Allow access** action, and credentials and requests remain bound to the exact canonical origin, including its port
+- `https://*/*`, `http://localhost/*`, and `http://127.0.0.1/*` as optional host permissions for custom compatible services
 
-Denied optional access makes no Provider request.
+If a custom service uses a host Edge already allows, such as a built-in service’s host, you need no additional host permission. For other hosts, Options requests optional access only when you select **Allow access**. If you decline, Cubby sends no requests to that host.
+
+Cubby binds your API key and data-sharing consent to the selected provider and exact origin (scheme, hostname, and port). Requests go only to that origin.
 
 ## Diagnostics and release evidence
 

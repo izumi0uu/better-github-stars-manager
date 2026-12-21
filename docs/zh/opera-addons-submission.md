@@ -188,7 +188,11 @@ Reviewer source archive 不得包含 Git 元数据、依赖目录、构建输出
 - `https://api.github.com/*`
 - OpenAI、OpenRouter、Anthropic 和 DeepSeek（`https://api.deepseek.com/*`）的必需主机权限
 - MiniMax（中国站）需要 `https://api.minimax.cn/*`，MiniMax（国际站）需要 `https://api.minimax.io/*`
-- 用户配置兼容 Provider 所需的可选 `https://*/*` 和 loopback 主机
+- 自定义兼容服务可按需申请 `https://*/*` 和回环主机的访问权限
+
+如果自定义服务使用浏览器已授权的主机，例如内置服务的主机，就无需额外授予主机权限。对于尚未授权的主机，只有在用户点击 **允许访问** 时，Options 才会请求访问。如果用户拒绝，Cubby 不会向该主机发送请求。
+
+API 密钥和数据共享授权只适用于所选服务及其精确来源（协议、主机名和端口）。Cubby 只向该来源发送请求。
 
 逐项检查权限：
 

@@ -170,7 +170,7 @@ EDGE_EXECUTABLE="/Microsoft Edge/的完整路径" pnpm test:smoke:edge
 6. 打开 Following Radar，并验证 `read:user` 能力路径。
 7. 使用 **Push** 和 **Pull** 检查专用 Secret Gist 同步流程。
 8. 在 Options 中选择 AI 服务，确认披露显示选定的服务和精确地址。完成明确的同意操作，输入模型和专用 AI 服务 Key，并运行 **Test connection**。
-9. 对自定义兼容地址点击 **Allow access**，并确认拒绝访问后不会发起请求。
+9. 为自定义服务填写已授权的内置服务地址，确认浏览器不会再次请求主机权限。再换用尚未授权的主机，点击 **允许访问** 后拒绝授权，确认 Cubby 未向该主机发送请求。
 10. 让 Cubby 执行一次普通且有界的标签修改，确认只应用提示词授权且有本地证据支持的变化。
 11. 在一次 turn 提交后重新加载页面，确认对话仍然可用。只有出现可见的可重试失败后才测试 **Retry**。
 12. 在两个 GitHub 页面上打开 Cubby，在其中一个页面启动全库 Organize。确认第二个页面在所有者断开连接并明确选择 **Take control** 前保持只读。在 Review 中选择建议并点击 **Apply**，确认两个页面都收敛到终态回执。
@@ -192,7 +192,11 @@ EDGE_EXECUTABLE="/Microsoft Edge/的完整路径" pnpm test:smoke:edge
 - `https://github.com/*`：在 GitHub 页面挂载 Stars 管理器和仓库标签 chip。
 - `https://api.github.com/*`：验证 Classic PAT，并提供 Stars、Watch、Notifications、Following、有界公开代码搜索和 Gist 同步路径。
 - `https://api.openai.com/*`、`https://openrouter.ai/*`、`https://api.anthropic.com/*`、`https://api.deepseek.com/*`、`https://api.minimax.cn/*`、`https://api.minimax.io/*` 允许用户测试连接，并让 Cubby 直接调用所选服务。
-- 可选的自定义 AI 服务主机（`https://*/*`、`http://localhost/*`、`http://127.0.0.1/*`）：连接安装时未知的自定义兼容地址。Options 只有在用户明确点击 **Allow access** 后才会请求访问，凭据和请求都绑定到精确配置的规范化地址（包括端口）。拒绝可选访问后，扩展不会发起 Provider 请求。
+- 可选主机权限（`https://*/*`、`http://localhost/*`、`http://127.0.0.1/*`）用于连接安装时地址未知的自定义兼容服务。
+
+如果自定义服务使用浏览器已授权的主机，例如内置服务的主机，就无需额外授予主机权限。对于尚未授权的主机，只有在用户点击 **允许访问** 时，Options 才会请求访问。如果用户拒绝，Cubby 不会向该主机发送请求。
+
+API 密钥和数据共享授权只适用于所选服务及其精确来源（协议、主机名和端口）。Cubby 只向该来源发送请求。
 
 ### 远程代码
 
