@@ -58,6 +58,8 @@ export const GIST_BIND_FAILED = 'GIST_BIND_FAILED';
 export const GIST_BIND_INVALID = 'GIST_BIND_INVALID';
 export const GIST_ALREADY_BOUND = 'GIST_ALREADY_BOUND';
 export const GIST_NOT_BOUND = 'GIST_NOT_BOUND';
+export const GIST_PULL_REQUIRED = 'GIST_PULL_REQUIRED';
+export const GIST_BACKUP_INVALID = 'GIST_BACKUP_INVALID';
 export const GIST_CREATE_FAILED = 'GIST_CREATE_FAILED';
 export const GIST_PUSH_FAILED = 'GIST_PUSH_FAILED';
 export const GIST_PULL_FAILED = 'GIST_PULL_FAILED';
@@ -120,6 +122,8 @@ export function translateError(e: unknown, m: MessageCatalog): string {
   if (raw === GIST_BIND_INVALID) return m.errors.gistBindInvalid;
   if (raw === GIST_ALREADY_BOUND) return m.errors.gistAlreadyBound;
   if (raw === GIST_NOT_BOUND) return m.errors.gistNotBound;
+  if (raw === GIST_PULL_REQUIRED) return m.errors.gistPullRequired;
+  if (raw === GIST_BACKUP_INVALID) return m.errors.gistBackupInvalid;
   if (raw === GIST_CREATE_FAILED) return m.errors.gistCreateFailed;
   if (raw === GIST_PUSH_FAILED) return m.errors.gistPushFailed;
   if (raw === GIST_PULL_FAILED) return m.errors.gistPullFailed;

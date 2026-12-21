@@ -210,7 +210,7 @@ The core library stays in the current browser. Only GitHub synchronization, Secr
 
 Secret Gist **Push** and **Pull** sync only the annotation layer. Repository metadata is rebuilt from GitHub. Watch, Following, For You, Cubby conversations, and Organize records never enter the Gist.
 
-**Restore an existing backup** before your first Push on a new device. After verifying the same GitHub account, go to **Options → Gist sync**, paste the ID from the end of your secret Gist’s URL, and choose **Verify & link**. This checks the backup without changing it. Select **Gist → Pull** on your Stars page to merge the backup with your local data. If no Gist is linked, **Push** creates a new one.
+**Restore an existing backup** before your first Push on a new device. After verifying the same GitHub account, go to **Options → Gist sync**, paste the ID from the end of your secret Gist’s URL, and choose **Verify & link**. This checks the backup without changing it. Select **Gist → Pull** on your Stars page to merge the backup with your local data. **Push** is blocked until this first pull succeeds. If the backup is incomplete or unreadable, the extension won’t overwrite it. If no Gist is linked, **Push** creates a new one.
 
 The GitHub token is encrypted locally; this protection is not equivalent to an operating-system keychain. Cubby conversations, recovery records, and artifacts remain unencrypted in the extension's IndexedDB. Uninstalling the extension removes Chrome's local extension storage but does not delete the sync Gist from your GitHub account.
 

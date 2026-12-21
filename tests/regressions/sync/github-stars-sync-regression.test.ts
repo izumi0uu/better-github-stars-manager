@@ -44,6 +44,7 @@ function configWithCursor(lastSyncStarredAt: string | null): Config {
     defaultView: 'table',
     lastSyncStarredAt,
     gistId: null,
+    gistPendingPullId: null,
     gistSyncCursor: null,
     username: 'octocat',
     avatarUrl: null,

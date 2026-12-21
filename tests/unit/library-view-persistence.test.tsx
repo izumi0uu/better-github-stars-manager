@@ -68,6 +68,7 @@ function baseConfig(): Config {
     defaultView: 'table',
     lastSyncStarredAt: null,
     gistId: null,
+    gistPendingPullId: null,
     gistSyncCursor: null,
     username: null,
     avatarUrl: null,

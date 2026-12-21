@@ -371,6 +371,8 @@ export interface Config {
   defaultView: 'list' | 'table';
   lastSyncStarredAt: string | null;
   gistId: string | null;
+  /** A manually linked backup must be merged before its first full-snapshot write. */
+  gistPendingPullId: string | null;
   gistSyncCursor: string | null;
   username: string | null;
   avatarUrl: string | null;

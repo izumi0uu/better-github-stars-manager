@@ -107,6 +107,7 @@ export function Options() {
   const [username, setUsername] = useState<string | null>(null);
   const [hasUsableToken, setHasUsableToken] = useState(false);
   const [gistId, setGistId] = useState<string | null>(null);
+  const [gistPullRequired, setGistPullRequired] = useState(false);
   const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [agentSettingsSnapshot, setAgentSettingsSnapshot] =
     useState<OptionsAgentSettingsSnapshot>(DEFAULT_OPTIONS_AGENT_SETTINGS_SNAPSHOT);
@@ -143,6 +144,7 @@ export function Options() {
     setHasUsableToken(hasToken);
     // The main Classic PAT is the only GitHub credential.
     setGistId(c.gistId);
+    setGistPullRequired(!!c.gistPendingPullId);
     setTheme(c.theme);
     setAgentSettingsSnapshot({ providerConfig: c.agentProvider });
     setRadarWindowDays(c.radarWindowDays);
@@ -320,6 +322,7 @@ export function Options() {
       const visibleConfigUnchanged =
         oldCfg?.username === newCfg?.username &&
         oldCfg?.gistId === newCfg?.gistId &&
+        oldCfg?.gistPendingPullId === newCfg?.gistPendingPullId &&
         oldCfg?.theme === newCfg?.theme &&
         oldCfg?.locale === newCfg?.locale &&
         oldCfg?.tokenEncrypted === newCfg?.tokenEncrypted &&
@@ -566,7 +569,9 @@ export function Options() {
           {gistId ? (
             <>
               {m.options.gistBoundPrefix} <code className="break-all">{gistId}</code>
-              <span className="mt-1 block">{m.options.gistBoundSuffix}</span>
+              <span className="mt-1 block">
+                {gistPullRequired ? m.errors.gistPullRequired : m.options.gistBoundSuffix}
+              </span>
             </>
           ) : (
             <>{m.options.gistEmpty}</>

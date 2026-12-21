@@ -3,11 +3,13 @@ import assert from 'node:assert/strict';
 import { afterAll, afterEach, describe, it } from 'vitest';
 import {
   GIST_ALREADY_BOUND,
+  GIST_BACKUP_INVALID,
   GIST_BIND_FAILED,
   GIST_BIND_INVALID,
   GIST_ID_INVALID,
   GIST_NO_TOKEN,
   GIST_NOT_BOUND,
+  GIST_PULL_REQUIRED,
   GIST_PUSH_FAILED,
 } from '../../../src/api/errors';
 import type { GistPayload } from '../../../src/types';
@@ -50,18 +52,19 @@ function parsePatchedPayload(init: RequestInit | undefined): GistPayload {
   return JSON.parse(file.content) as GistPayload;
 }
 
+function boundGist(payload: unknown = { v: 2, exportedAt: '2026-06-24T12:00:00.000Z', tags: {}, tagMeta: {} }) {
+  return response(200, {
+    id: 'bound-gist', public: false, owner: { login: 'octocat' },
+    files: { 'better-github-stars-manager-tags.json': { content: JSON.stringify(payload) } },
+  });
+}
+
 function gistGet(payload: unknown): typeof fetch {
   return (async (input: string | URL | Request, init?: RequestInit) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
     const method = init?.method ?? 'GET';
     if (url.endsWith('/gists/bound-gist') && method === 'GET') {
-      return response(200, {
-        files: {
-          'better-github-stars-manager-tags.json': {
-            content: JSON.stringify(payload),
-          },
-        },
-      });
+      return boundGist(payload);
     }
     throw new Error(`unexpected fetch: ${method} ${url}`);
   }) as typeof fetch;
@@ -115,8 +118,10 @@ describe('Binding an existing sync Gist', () => {
     await authStore.update({ gistSyncCursor: mtime });
     await idbTagStore.setTags('owner/local', ['local']);
     const requests: string[] = [];
+    const uploads: GistPayload[] = [];
     globalThis.fetch = async (url, init) => {
       requests.push(`${init?.method ?? 'GET'} ${url}`);
+      if (init?.method === 'PATCH') uploads.push(parsePatchedPayload(init));
       assert.equal(new Headers(init?.headers).get('Authorization'), 'Bearer github_pat_gist_regression');
       return response(200, gist);
     };
@@ -131,11 +136,87 @@ describe('Binding an existing sync Gist', () => {
     assert.equal(await db.tagMeta.count(), 0);
     assert.equal(await db.tagDirtyOutbox.count(), 1);
 
+    resetDirtyForDev();
+    await assert.rejects(idbTagStore.syncPush(), { message: GIST_PULL_REQUIRED });
+    assert.deepEqual(requests, [get]);
+    assert.equal(await db.tagDirtyOutbox.count(), 1);
+
     assert.deepEqual(await idbTagStore.syncPull(), { merged: 2, total: 2, missing: false });
     assert.equal((await db.tags.get('owner/remote'))?.notes, 'remote');
     assert.equal((await db.tagMeta.get('topic'))?.mtime, mtime);
     assert.equal((await idbTagStore.syncPush()).recreated, false);
     assert.deepEqual(requests, [get, get, get, `PATCH https://api.github.com/gists/${id}`]);
+    assert.deepEqual(Object.keys(uploads[0].tags).sort(), ['owner/local', 'owner/remote']);
+    assert.equal(uploads[0].tagMeta.topic.mtime, mtime);
+  });
+
+  it('keeps Push locked until the entire linked backup has been read and merged', async () => {
+    await resetState();
+    await storeSyntheticToken();
+    const methods: string[] = [];
+    let remote: unknown = gist;
+    globalThis.fetch = async (_url, init) => {
+      methods.push(init?.method ?? 'GET');
+      return response(200, remote);
+    };
+    await gistTagStore.bind(id, 'octocat');
+    await assert.rejects(idbTagStore.syncPush(), { message: GIST_PULL_REQUIRED });
+    await idbTagStore.setNotes('owner/local', 'keep');
+    const withContent = (content: string) => ({ ...gist, files: { [file]: { content } } });
+    for (const invalid of [
+      { ...gist, files: {} },
+      { ...gist, truncated: true },
+      { ...gist, files: { [file]: { ...gist.files[file], truncated: true } } },
+      { ...gist, owner: { login: 'other-account' } },
+      { ...gist, public: true },
+      withContent(''),
+      withContent('{'),
+      withContent(JSON.stringify({ ...snapshot, v: 3 })),
+      withContent(JSON.stringify({ ...snapshot, tags: [] })),
+      withContent(JSON.stringify({ ...snapshot, tagMeta: null })),
+      withContent(JSON.stringify({ ...snapshot, tags: { 'owner/bad': {} } })),
+    ]) {
+      remote = invalid;
+      await assert.rejects(idbTagStore.syncPull(), { message: GIST_BACKUP_INVALID });
+      await assert.rejects(idbTagStore.syncPush(), { message: GIST_PULL_REQUIRED });
+    }
+    assert.equal(await db.tags.get('owner/remote'), undefined);
+    assert.equal(await db.tagMeta.count(), 0);
+    assert.equal(await db.tagDirtyOutbox.count(), 1);
+    assert.deepEqual([...new Set(methods)], ['GET']);
+
+    remote = withContent(JSON.stringify({ ...snapshot, tags: {}, tagMeta: {} }));
+    assert.deepEqual(await idbTagStore.syncPull(), { merged: 0, total: 0, missing: false });
+    assert.equal((await idbTagStore.syncPush()).pushed, 1);
+    assert.equal(methods.at(-1), 'PATCH');
+  });
+
+  it('rejects an unreadable backup on both Pull and Push after recovery', async () => {
+    await resetState();
+    await storeSyntheticToken();
+    globalThis.fetch = async () => response(200, gist);
+    await gistTagStore.bind(id, 'octocat');
+    await idbTagStore.syncPull();
+    await idbTagStore.setNotes('owner/local', 'keep');
+    globalThis.fetch = async (_url, init) => {
+      assert.equal(init?.method ?? 'GET', 'GET');
+      return response(200, { ...gist, files: { [file]: { content: '{' } } });
+    };
+    await assert.rejects(idbTagStore.syncPull(), { message: GIST_BACKUP_INVALID });
+    await assert.rejects(idbTagStore.syncPush(), { message: GIST_BACKUP_INVALID });
+    assert.equal(await db.tagDirtyOutbox.count(), 1);
+  });
+
+  it('does not unlock the linked backup when saving recovery completion fails', async () => {
+    await resetState();
+    await storeSyntheticToken();
+    globalThis.fetch = async () => response(200, gist);
+    await gistTagStore.bind(id, 'octocat');
+    chromeMock.rejectNextSet(new Error('storage unavailable'));
+    await assert.rejects(idbTagStore.syncPull(), { message: 'storage unavailable' });
+    await assert.rejects(idbTagStore.syncPush(), { message: GIST_PULL_REQUIRED });
+    assert.deepEqual(await idbTagStore.syncPull(), { merged: 0, total: 2, missing: false });
+    assert.equal((await idbTagStore.syncPush()).pushed, 0);
   });
 
   it('accepts a released v1 snapshot', async () => {
@@ -148,6 +229,29 @@ describe('Binding an existing sync Gist', () => {
     globalThis.fetch = async () => response(200, { ...gist, files: { [file]: { content: JSON.stringify(payload) } } });
     await gistTagStore.bind(id, 'octocat');
     assert.equal((await authStore.getConfig()).gistId, id);
+    assert.deepEqual(await idbTagStore.syncPull(), { merged: 1, total: 1, missing: false });
+    assert.deepEqual((await db.tags.get('owner/legacy'))?.manualTags, ['alpha']);
+    assert.equal((await idbTagStore.syncPush()).recreated, false);
+  });
+
+  it('clears the recovery requirement if the linked Gist disappears before the first Pull', async () => {
+    await resetState();
+    await storeSyntheticToken();
+    globalThis.fetch = async () => response(200, gist);
+    await gistTagStore.bind(id, 'octocat');
+    globalThis.fetch = async () => response(404);
+    assert.deepEqual(await idbTagStore.syncPull(), { merged: 0, total: 0, missing: true });
+    const config = await authStore.getConfig();
+    assert.equal(config.gistId, null);
+    assert.equal(config.gistPendingPullId, null);
+
+    const methods: string[] = [];
+    globalThis.fetch = async (_url, init) => {
+      methods.push(init?.method ?? 'GET');
+      return init?.method === 'POST' ? response(201, { id: 'fresh-gist' }) : response(200, {});
+    };
+    assert.equal((await idbTagStore.syncPush()).recreated, true);
+    assert.deepEqual(methods, ['POST', 'PATCH']);
   });
 
   it('rejects bad IDs, missing or stale accounts and existing bindings before fetching', async () => {
@@ -413,7 +517,7 @@ describe('Gist recovery regressions', () => {
     globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
       const method = init?.method ?? 'GET';
-      if (url.endsWith('/gists/bound-gist') && method === 'GET') return response(200, {});
+      if (url.endsWith('/gists/bound-gist') && method === 'GET') return boundGist();
       if (url.endsWith('/gists/bound-gist') && method === 'PATCH') return response(500, {});
       throw new Error(`unexpected fetch: ${method} ${url}`);
     }) as typeof fetch;
@@ -437,7 +541,7 @@ describe('Gist recovery regressions', () => {
     globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
       const method = init?.method ?? 'GET';
-      if (url.endsWith('/gists/bound-gist') && method === 'GET') return response(200, {});
+      if (url.endsWith('/gists/bound-gist') && method === 'GET') return boundGist();
       if (url.endsWith('/gists/bound-gist') && method === 'PATCH') return response(200, {});
       throw new Error(`unexpected fetch: ${method} ${url}`);
     }) as typeof fetch;
@@ -457,7 +561,7 @@ describe('Gist recovery regressions', () => {
     globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
       const method = init?.method ?? 'GET';
-      if (url.endsWith('/gists/bound-gist') && method === 'GET') return response(200, {});
+      if (url.endsWith('/gists/bound-gist') && method === 'GET') return boundGist();
       if (url.endsWith('/gists/bound-gist') && method === 'PATCH') {
         patched.payload = parsePatchedPayload(init);
         await idbTagStore.setNotes('owner/repo', 'changed while patch was in flight');
@@ -483,7 +587,7 @@ describe('Gist recovery regressions', () => {
     globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
       const method = init?.method ?? 'GET';
-      if (url.endsWith('/gists/bound-gist') && method === 'GET') return response(200, {});
+      if (url.endsWith('/gists/bound-gist') && method === 'GET') return boundGist();
       if (url.endsWith('/gists/bound-gist') && method === 'PATCH') {
         patched.payload = parsePatchedPayload(init);
         await idbTagStore.upsertMeta({ name: 'alpha', color: '#00ff00', dimension: null, excluded: false, mtime: '2026-06-24T12:01:00.000Z' });
@@ -508,7 +612,7 @@ describe('Gist recovery regressions', () => {
     globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
       const method = init?.method ?? 'GET';
-      if (url.endsWith('/gists/bound-gist') && method === 'GET') return response(200, {});
+      if (url.endsWith('/gists/bound-gist') && method === 'GET') return boundGist();
       if (url.endsWith('/gists/bound-gist') && method === 'PATCH') {
         const payload = parsePatchedPayload(init);
         assert.equal(payload.tagMeta.alpha.color, '#ff0000');
@@ -547,7 +651,7 @@ describe('Gist recovery regressions', () => {
     globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
       const method = init?.method ?? 'GET';
-      if (url.endsWith('/gists/bound-gist') && method === 'GET') return response(200, {});
+      if (url.endsWith('/gists/bound-gist') && method === 'GET') return boundGist();
       if (url.endsWith('/gists/bound-gist') && method === 'PATCH') {
         patched.payload = parsePatchedPayload(init);
         return response(200, {});
@@ -791,20 +895,7 @@ describe('Gist recovery regressions', () => {
       tagMeta: {},
     };
 
-    globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
-      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
-      const method = init?.method ?? 'GET';
-      if (url.endsWith('/gists/bound-gist') && method === 'GET') {
-        return response(200, {
-          files: {
-            'better-github-stars-manager-tags.json': {
-              content: JSON.stringify(payload),
-            },
-          },
-        });
-      }
-      throw new Error(`unexpected fetch: ${method} ${url}`);
-    }) as typeof fetch;
+    globalThis.fetch = gistGet(payload);
 
     const result = await gistTagStore.pull();
     assert.deepEqual(result, { merged: 1, total: 1, missing: false });

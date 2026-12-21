@@ -209,7 +209,7 @@ Cubby 是你的助手：
 
 Secret Gist 的 **Push** 与 **Pull** 只同步标签、笔记、收藏和标签元数据。仓库元数据始终从 GitHub 重建。Watch、Following、For You、Cubby 对话和 Organize 记录不会写入 Gist。
 
-**恢复已有备份**时，请在新设备首次推送前验证同一 GitHub 账号，进入**选项 → Gist 同步**，粘贴 Secret Gist 网址末尾的 ID，点击**验证并绑定**。这一步只检查备份，不会修改它。回到 Stars 页选择 **Gist → Pull**，将备份与本地数据合并。未绑定时，**Push** 会创建新的 Gist。
+**恢复已有备份**时，请在新设备首次推送前验证同一 GitHub 账号，进入**选项 → Gist 同步**，粘贴 Secret Gist 网址末尾的 ID，点击**验证并绑定**。这一步只检查备份，不会修改它。回到 Stars 页选择 **Gist → Pull**，将备份与本地数据合并。首次拉取成功后才能 **Push**。如果备份不完整或无法读取，扩展会阻止覆盖。未绑定时，**Push** 会创建新的 Gist。
 
 Github token 会进行本地加密。Cubby 对话、恢复记录和产物以未加密形式保存在扩展的 IndexedDB 中。卸载扩展会删除 Chrome 的本地扩展存储，但不会删除 GitHub 账号中的同步 Gist。
 

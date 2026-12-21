@@ -133,6 +133,7 @@ function config(overrides: Partial<Config> = {}): Config {
     defaultView: overrides.defaultView ?? 'table',
     lastSyncStarredAt: overrides.lastSyncStarredAt ?? null,
     gistId: overrides.gistId ?? null,
+    gistPendingPullId: overrides.gistPendingPullId ?? null,
     gistSyncCursor: overrides.gistSyncCursor ?? null,
     username: overrides.username ?? 'octocat',
     avatarUrl: overrides.avatarUrl ?? null,
