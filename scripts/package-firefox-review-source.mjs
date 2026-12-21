@@ -36,6 +36,7 @@ const ROOT_BUILD_INPUTS = new Set([
   'pnpm-lock.yaml',
   'pnpm-workspace.yaml',
   'postcss.config.js',
+  'product-target.config.ts',
   'tailwind.config.js',
   'tsconfig.json',
   'store-assets/screenshots/token-guide-create-classic-pat.webp',
@@ -46,7 +47,9 @@ const ROOT_BUILD_INPUTS = new Set([
 const SCRIPT_BUILD_INPUTS = new Set([
   'scripts/agent-runtime-evidence-contract.mjs',
   'scripts/agent-runtime-release-evidence.mjs',
+  'scripts/build-edge-extension.mjs',
   'scripts/build-firefox-extension.mjs',
+  'scripts/check-edge-output-contracts.mjs',
   'scripts/deterministic-zip.mjs',
   'scripts/check-firefox-output-contracts.mjs',
   'scripts/enforce-package-manager.mjs',
