@@ -2,16 +2,16 @@ import { createHash } from 'node:crypto';
 import { lstatSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 
-export const WORKER_BYTE_CEILING = 786_333;
+export const WORKER_BYTE_CEILING = 790_488;
 export const RELEASE_WORKER_BASELINE = Object.freeze({
-  relativePath: 'assets/index.ts-QkZD-vzF.js',
+  relativePath: 'assets/index.ts-wVaLz8Zn.js',
   bytes: WORKER_BYTE_CEILING,
-  sha256: '9a2de489f05afd0484202fcad4253206117d2b46cc0b248a0924b4ebc97ef7e9',
+  sha256: 'c5f1fe809e9323e678561c4bc484da723411df6832ee9fcc82e5600d8af4f7b1',
 });
 export const EDGE_RELEASE_WORKER_BASELINE = Object.freeze({
-  relativePath: 'assets/index.ts-Bx1MkOGn.js',
+  relativePath: 'assets/index.ts-C77aKnf2.js',
   bytes: WORKER_BYTE_CEILING,
-  sha256: '89b57cc3232ce820adff120bae66657de12b07532d01c9a3069ff80a45710058',
+  sha256: 'f21a97a7279fd6e5ac9ab0878d7eeacfede2d66bdfa20ec5f45c2f6003e25a5a',
 });
 
 const SHA256 = /^[0-9a-f]{64}$/u;

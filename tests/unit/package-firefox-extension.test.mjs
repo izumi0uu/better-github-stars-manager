@@ -52,6 +52,9 @@ const TRACKED_BUILD_INPUTS = [
   'package.json',
   'pnpm-lock.yaml',
   'pnpm-workspace.yaml',
+  'product-target.config.ts',
+  'scripts/build-edge-extension.mjs',
+  'scripts/check-edge-output-contracts.mjs',
   'scripts/deterministic-zip.mjs',
   'scripts/lint-firefox-extension.mjs',
   'store-assets/screenshots/token-guide-create-classic-pat.webp',
@@ -79,6 +82,9 @@ function createSourceInputs(root) {
   write(root, 'pnpm-workspace.yaml', "packages: ['.']\n");
   write(root, 'manifest.config.ts', 'export default {};\n');
   write(root, 'vite.config.ts', 'export default {};\n');
+  write(root, 'product-target.config.ts', 'export const productTargets = [];\n');
+  write(root, 'scripts/build-edge-extension.mjs', 'export const EDGE_DIST_DIR = "dist-edge";\n');
+  write(root, 'scripts/check-edge-output-contracts.mjs', 'export function assertEdgeManifestContract() {}\n');
   write(root, 'scripts/deterministic-zip.mjs', 'export const deterministicZip = true;\n');
   write(root, 'scripts/lint-firefox-extension.mjs', 'export const reviewedWarnings = 5;\n');
   write(root, 'store-assets/screenshots/token-guide-create-classic-pat.webp', Buffer.from([0, 1, 2]));
@@ -316,6 +322,9 @@ test('reviewer source contains only tracked build inputs plus generated instruct
     'package.json',
     'pnpm-lock.yaml',
     'pnpm-workspace.yaml',
+    'product-target.config.ts',
+    'scripts/build-edge-extension.mjs',
+    'scripts/check-edge-output-contracts.mjs',
     'scripts/deterministic-zip.mjs',
     'scripts/lint-firefox-extension.mjs',
     'src/index.ts',

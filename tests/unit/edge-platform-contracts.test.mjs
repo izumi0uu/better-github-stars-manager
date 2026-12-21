@@ -213,9 +213,9 @@ test('uses one full-product manifest across Edge, Chrome, and Firefox', () => {
 
 test('uses an exact Edge worker baseline with the full-product identity shape', () => {
   assert.deepEqual(EDGE_RELEASE_WORKER_BASELINE, {
-    relativePath: 'assets/index.ts-Bx1MkOGn.js',
-    bytes: 786_333,
-    sha256: '89b57cc3232ce820adff120bae66657de12b07532d01c9a3069ff80a45710058',
+    relativePath: 'assets/index.ts-C77aKnf2.js',
+    bytes: 790_488,
+    sha256: 'f21a97a7279fd6e5ac9ab0878d7eeacfede2d66bdfa20ec5f45c2f6003e25a5a',
   });
   assert.deepEqual(Object.keys(EDGE_RELEASE_WORKER_BASELINE).sort(), ['bytes', 'relativePath', 'sha256']);
   const worker = {
