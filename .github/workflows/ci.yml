@@ -43,12 +43,12 @@ jobs:
           tar --extract --gzip --file "$archive" --directory "$actionlint_dir" actionlint
           "$actionlint_dir/actionlint" .github/workflows/*.yml
       - name: Setup pnpm
-        uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
         with:
           version: 10.33.2
 
       - name: Setup Node.js
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
           cache: pnpm
@@ -86,7 +86,7 @@ jobs:
         run: pnpm test
 
       - name: Upload dist artifact
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: dist-${{ github.sha }}
           path: dist
@@ -94,7 +94,7 @@ jobs:
           retention-days: 7
 
       - name: Upload full-product Edge dist artifact
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: dist-edge-${{ github.sha }}
           path: dist-edge
@@ -102,7 +102,7 @@ jobs:
           retention-days: 7
 
       - name: Upload public Demo dist artifact
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: dist-demo-${{ github.sha }}
           path: dist-demo
